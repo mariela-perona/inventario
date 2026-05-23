@@ -1,0 +1,32 @@
+# Base de datos (datos privados)
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+# Certificados SSL
+cert.pem
+key.pem
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+venv/
+.venv/
+
+# Backups
+backups/
+
+# Archivos de OC y catalogos (datos del negocio)
+ordenes de compra/
+
+# Temporales Office
+~$*
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ingresar — Naka Outdoors</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:linear-gradient(135deg,#1a3c2e 0%,#2d6a4f 60%,#40916c 100%);min-height:100vh;display:flex;align-items:center;justify-content:center}
+.card{background:#fff;border-radius:16px;padding:40px 36px;width:380px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.logo{text-align:center;margin-bottom:28px}
+.logo h1{color:#2d6a4f;font-size:1.4rem;font-weight:700;margin-bottom:4px}
+.logo p{color:#888;font-size:.85rem}
+.fr{margin-bottom:16px}
+.fr label{display:block;font-size:.8rem;font-weight:600;color:#555;margin-bottom:6px}
+.fr input{width:100%;padding:11px 14px;border:1.5px solid #dde1e7;border-radius:9px;font-size:.95rem;transition:border .18s}
+.fr input:focus{outline:none;border-color:#2d6a4f;box-shadow:0 0 0 3px rgba(45,106,79,.12)}
+.btn-login{width:100%;padding:13px;background:#2d6a4f;color:#fff;border:none;border-radius:9px;font-size:1rem;font-weight:700;cursor:pointer;transition:background .18s;margin-top:4px}
+.btn-login:hover{background:#40916c}
+.btn-login:disabled{opacity:.6;cursor:not-allowed}
+.error{background:#fdf2f2;border:1px solid #f5c6cb;color:#721c24;padding:10px 14px;border-radius:8px;font-size:.84rem;margin-bottom:14px;display:none}
+.error.visible{display:block}
+.version{text-align:center;margin-top:20px;font-size:.75rem;color:#bbb}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <div style="font-size:2.5rem;margin-bottom:8px">📦</div>
+    <h1>Naka Outdoors</h1>
+    <p>Sistema de Inventario</p>
+  </div>
+  <div class="error" id="error-msg"></div>
+  <form onsubmit="doLogin(event)">
+    <div class="fr">
+      <label>Usuario</label>
+      <input type="text" id="username" placeholder="tu usuario" autocomplete="username" autofocus required>
+    </div>
+    <div class="fr">
+      <label>Contraseña</label>
+      <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" required>
+    </div>
+    <button class="btn-login" type="submit" id="btn-submit">Ingresar</button>
+  </form>
+  <div class="version">v1.0 · 2026</div>
+</div>
+<script>
+async function doLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btn-submit');
+  const errEl = document.getElementById('error-msg');
+  btn.disabled = true; btn.textContent = 'Ingresando...';
+  errEl.classList.remove('visible');
+  try {
+    const r = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        username: document.getElementById('username').value.trim(),
+        password: document.getElementById('password').value
+      })
+    });
+    const data = await r.json();
+    if (data.ok) {
+      window.location.href = '/';
+    } else {
+      errEl.textContent = data.error || 'Usuario o contraseña incorrectos';
+      errEl.classList.add('visible');
+      document.getElementById('password').value = '';
+      document.getElementById('password').focus();
+    }
+  } catch {
+    errEl.textContent = 'Error de conexión con el servidor';
+    errEl.classList.add('visible');
+  }
+  btn.disabled = false; btn.textContent = 'Ingresar';
+}
+</script>
+</body>
+</html>

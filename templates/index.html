@@ -1,0 +1,2975 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventario — Naka Outdoors</title>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+:root{
+  --v:#2d6a4f;--vc:#40916c;--vbg:#d8f3dc;
+  --n:#e07a10;--r:#c0392b;--am:#f39c12;--az:#2980b9;
+  --borde:#dde1e7;--texto:#1a1a2e;--sombra:0 2px 8px rgba(0,0,0,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#eef1f5;color:var(--texto)}
+header{background:var(--v);color:#fff;padding:11px 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+header h1{font-size:1.05rem;font-weight:700;letter-spacing:.3px}
+.hright{display:flex;align-items:center;gap:10px}
+.user-info{display:flex;align-items:center;gap:8px;font-size:.82rem}
+.user-rol{background:rgba(255,255,255,.18);padding:2px 8px;border-radius:10px;font-size:.72rem;text-transform:uppercase;letter-spacing:.5px}
+.btn-logout{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:.78rem}
+.btn-logout:hover{background:rgba(255,255,255,.25)}
+.live{background:#27ae60;color:#fff;padding:3px 9px;border-radius:12px;font-size:.7rem;display:flex;align-items:center;gap:4px}
+.ldot{width:7px;height:7px;border-radius:50%;background:#7fff7f;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+.tabs{display:flex;background:#fff;border-bottom:2px solid var(--borde);padding:0 16px;overflow-x:auto;box-shadow:var(--sombra)}
+.tb{padding:10px 15px;border:none;background:none;cursor:pointer;font-size:.86rem;color:#666;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap;transition:all .18s}
+.tb.active{color:var(--v);border-bottom-color:var(--v);font-weight:700}
+
+.content{padding:18px;max-width:1440px;margin:0 auto}
+.tab-panel{display:none}.tab-panel.active{display:block}
+
+/* ── Botones ── */
+.btn{padding:7px 14px;border:none;border-radius:7px;cursor:pointer;font-size:.83rem;font-weight:600;transition:background .18s;display:inline-flex;align-items:center;gap:5px}
+.bv{background:var(--v);color:#fff}.bv:hover{background:var(--vc)}
+.bn{background:var(--n);color:#fff}.bn:hover{background:#c96e0e}
+.br{background:var(--r);color:#fff}.br:hover{background:#a93226}
+.baz{background:var(--az);color:#fff}.baz:hover{background:#1f6799}
+.bo{background:#fff;color:var(--v);border:1.5px solid var(--v)}.bo:hover{background:var(--vbg)}
+.bsm{padding:3px 9px;font-size:.74rem}
+.blg{padding:13px 24px;font-size:.97rem}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+
+/* ── DASHBOARD ── */
+.dash-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:#fff;border-radius:10px;padding:15px 18px;box-shadow:var(--sombra);border-left:4px solid var(--v)}
+.kpi.r{border-left-color:var(--r)}.kpi.am{border-left-color:var(--am)}.kpi.az{border-left-color:var(--az)}
+.kpi .num{font-size:1.8rem;font-weight:700;color:var(--v);line-height:1}
+.kpi.r .num{color:var(--r)}.kpi.am .num{color:var(--am)}.kpi.az .num{color:var(--az)}
+.kpi .lbl{font-size:.76rem;color:#888;margin-top:4px}
+
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.dash-col{display:flex;flex-direction:column;gap:16px}
+.panel{background:#fff;border-radius:11px;padding:18px;box-shadow:var(--sombra)}
+.ptit{font-size:.92rem;font-weight:700;color:var(--v);margin-bottom:14px;padding-bottom:9px;border-bottom:1px solid var(--borde);display:flex;justify-content:space-between;align-items:center}
+
+/* Cargamento card */
+.cargo-card{border:1px solid var(--borde);border-radius:9px;padding:13px 15px;margin-bottom:10px;transition:box-shadow .18s}
+.cargo-card:hover{box-shadow:0 3px 12px rgba(0,0,0,.1)}
+.cargo-card:last-child{margin-bottom:0}
+.cargo-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.cargo-oc{font-weight:700;font-size:.9rem}
+.cargo-prov{font-size:.78rem;color:#888;margin-top:2px}
+.cargo-badge{padding:3px 9px;border-radius:10px;font-size:.72rem;font-weight:700;white-space:nowrap}
+.cb-pendiente{background:#d1ecf1;color:#0c5460}
+.cb-en_recepcion{background:#fff3cd;color:#856404;animation:pulse-bg 2s infinite}
+@keyframes pulse-bg{0%,100%{opacity:1}50%{opacity:.7}}
+.cb-completada{background:#d4edda;color:#155724}
+.cb-parcial{background:#ffeeba;color:#856404}
+.cb-cancelada{background:#f8d7da;color:#721c24}
+.cargo-info{display:flex;gap:16px;font-size:.8rem;color:#666;margin-bottom:10px;flex-wrap:wrap}
+.cargo-info strong{color:var(--texto)}
+.dias-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:8px;font-size:.75rem;font-weight:600}
+.dias-verde{background:#d4edda;color:#155724}
+.dias-am{background:#fff3cd;color:#856404}
+.dias-rojo{background:#f8d7da;color:#721c24}
+.dias-gris{background:#e2e3e5;color:#383d41}
+
+/* Progress bar */
+.prog-wrap{background:#e9ecef;border-radius:5px;height:7px;overflow:hidden;margin:6px 0 3px}
+.prog-bar{height:100%;border-radius:5px;transition:width .5s}
+.prog-v{background:var(--v)}.prog-am{background:var(--am)}.prog-r{background:var(--r)}
+.prog-label{font-size:.73rem;color:#888;display:flex;justify-content:space-between}
+
+/* Actividad reciente */
+.act-item{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f0f0f0;font-size:.82rem}
+.act-item:last-child{border-bottom:none}
+.act-tipo{padding:2px 7px;border-radius:8px;font-size:.7rem;font-weight:600;white-space:nowrap}
+.at-ing{background:#d4edda;color:#155724}.at-egr{background:#f8d7da;color:#721c24}
+.act-prod{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act-qty{color:var(--v);font-weight:700;white-space:nowrap}
+.act-hora{font-size:.7rem;color:#aaa;white-space:nowrap}
+
+/* ── Tabla ── */
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:11px;gap:10px;flex-wrap:wrap}
+.sbox{padding:7px 12px;border:1px solid var(--borde);border-radius:7px;font-size:.86rem;width:240px}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:var(--sombra)}
+th{background:var(--v);color:#fff;padding:9px 12px;text-align:left;font-size:.78rem;font-weight:600}
+td{padding:8px 12px;border-bottom:1px solid var(--borde);font-size:.84rem}
+tr:last-child td{border-bottom:none}
+tr.clickable:hover td{background:#f7faf8;cursor:pointer}
+.badge{padding:2px 8px;border-radius:9px;font-size:.71rem;font-weight:600}
+.bok{background:#d4edda;color:#155724}.bwarn{background:#fff3cd;color:#856404}.berr{background:#f8d7da;color:#721c24}
+.bing{background:#d4edda;color:#155724}.begr{background:#f8d7da;color:#721c24}.baj{background:#fff3cd;color:#856404}
+.bab{background:#d1ecf1;color:#0c5460}.bce{background:#e2e3e5;color:#383d41}
+
+/* ── OC detalle ── */
+.oc-items-tabla{margin-top:14px}
+.oc-item-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--borde);font-size:.83rem}
+.oc-item-row:last-child{border-bottom:none}
+.oc-item-nombre{flex:1;min-width:0}
+.oc-item-codigo{font-size:.73rem;color:#999;font-family:monospace}
+.oc-item-qty{font-weight:700;min-width:70px;text-align:right}
+.oc-item-rec{min-width:80px;text-align:right}
+.oc-item-diff{min-width:70px;text-align:right;font-weight:700}
+.diff-ok{color:var(--v)}.diff-exc{color:var(--am)}.diff-falt{color:var(--r)}
+.oc-item-status{min-width:80px}
+
+/* ── RECEPCIÓN ── */
+.recep-layout{display:grid;grid-template-columns:400px 1fr;gap:18px;align-items:start}
+.scan-input{width:100%;padding:11px 42px 11px 13px;border:2px solid var(--v);border-radius:9px;font-size:.97rem;font-family:monospace;letter-spacing:.5px}
+.scan-input:focus{outline:none;box-shadow:0 0 0 3px rgba(45,106,79,.18)}
+.scan-wrap{position:relative;margin-bottom:14px}
+.scan-ico{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:1.3rem;pointer-events:none}
+.suger{display:none;background:#fff;border:1px solid var(--borde);border-radius:8px;margin-top:-8px;margin-bottom:12px;overflow:hidden;box-shadow:var(--sombra)}
+.suger-item{padding:9px 13px;cursor:pointer;border-bottom:1px solid var(--borde);transition:background .13s}
+.suger-item:last-child{border-bottom:none}
+.suger-item:hover{background:#f0faf4}
+
+.prod-found{background:#f0faf4;border:2px solid var(--v);border-radius:9px;padding:13px;margin-bottom:12px;display:none}
+.prod-found.visible{display:block}
+.pf-code{font-family:monospace;font-size:.76rem;color:#777;margin-bottom:3px}
+.pf-name{font-size:.97rem;font-weight:700;margin-bottom:3px}
+.pf-cat{font-size:.76rem;color:#aaa}
+.pf-stock{margin-top:8px;font-size:.83rem;display:flex;gap:16px}
+.pf-stock span{background:#e8f5e9;padding:3px 8px;border-radius:6px}
+.pf-stock .pf-warn{background:#fff3cd}
+.pf-stock .pf-ok{background:#d4edda}
+
+.dup-alert{background:#fff3cd;border:1.5px solid var(--am);border-radius:8px;padding:9px 13px;margin-bottom:10px;font-size:.83rem;display:none}
+.dup-alert.visible{display:block}
+.qty-doble{display:none;margin-bottom:10px}.qty-doble.visible{display:block}
+.qty-mism{border-color:var(--r)!important}.qty-ok{border-color:var(--v)!important}
+
+.confirm-box{background:#fffbea;border:2px solid var(--am);border-radius:9px;padding:14px;margin-bottom:12px;display:none}
+.confirm-box.visible{display:block}
+.confirm-prod{font-size:1rem;font-weight:700;margin-bottom:5px}
+.confirm-det{font-size:.84rem;color:#555;margin-bottom:10px}
+.confirm-acts{display:flex;gap:8px}
+.btn-conf{width:100%;padding:12px;font-size:.95rem;border-radius:9px;margin-top:5px;display:none}
+
+/* Items sesión en vivo */
+.ses-items{max-height:calc(100vh - 320px);overflow-y:auto}
+.ses-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--borde);font-size:.82rem}
+.ses-item:last-child{border-bottom:none}
+.ses-nombre{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ses-code{font-size:.72rem;color:#999;font-family:monospace}
+.ses-esp{min-width:55px;text-align:right;color:#aaa;font-size:.78rem}
+.ses-rec{min-width:55px;text-align:right;font-weight:700}
+.ses-diff{min-width:50px;text-align:right;font-size:.76rem;font-weight:700}
+.ses-bar-w{min-width:70px;height:5px;background:#e9ecef;border-radius:3px;overflow:hidden}
+.ses-bar{height:100%;border-radius:3px}
+.item-completo .ses-rec{color:var(--v)}.item-exceso .ses-rec{color:var(--am)}.item-faltante .ses-rec{color:var(--r)}
+
+/* Formularios */
+.fr{margin-bottom:12px}
+.fr label{display:block;font-size:.78rem;color:#555;margin-bottom:4px;font-weight:600}
+.fr input,.fr select,.fr textarea{width:100%;padding:8px 11px;border:1px solid var(--borde);border-radius:7px;font-size:.88rem}
+.fr input:focus,.fr select:focus{outline:none;border-color:var(--v)}
+.fr textarea{resize:vertical;height:60px}
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.fg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px}
+
+/* Modal */
+.mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.48);z-index:1000;align-items:center;justify-content:center}
+.mo.open{display:flex}
+.md{background:#fff;border-radius:12px;padding:24px;width:580px;max-width:96vw;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.22)}
+.md h2{font-size:1rem;margin-bottom:16px;color:var(--v)}
+.macts{display:flex;gap:9px;justify-content:flex-end;margin-top:16px}
+
+/* Toast */
+.toast{position:fixed;bottom:20px;right:20px;color:#fff;padding:11px 17px;border-radius:9px;font-size:.86rem;z-index:9999;transform:translateY(100px);opacity:0;transition:all .28s;box-shadow:0 4px 14px rgba(0,0,0,.2);max-width:320px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.v{background:var(--v)}.toast.err{background:var(--r)}.toast.w{background:var(--am);color:#333}
+
+.empty{text-align:center;padding:32px;color:#bbb;font-size:.88rem}
+.sec-sep{border:none;border-top:1px solid var(--borde);margin:16px 0}
+.d-none{display:none}
+
+/* ── View toggle ── */
+.vt-wrap{display:flex;background:#e9ecef;border-radius:8px;padding:3px;gap:2px}
+.vt-btn{padding:5px 14px;border:none;border-radius:6px;cursor:pointer;font-size:.82rem;background:transparent;color:#555;transition:all .15s;font-weight:500}
+.vt-btn.active{background:#fff;color:var(--v);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+
+/* ── Brand / OC groups ── */
+.brand-group{margin-bottom:12px;border-radius:10px;overflow:hidden;box-shadow:var(--sombra)}
+.brand-hdr{background:var(--v);color:#fff;padding:11px 16px;font-weight:700;font-size:.88rem;display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none}
+.brand-hdr:hover{background:var(--vc)}
+.brand-hdr .chev{transition:transform .2s;display:inline-block;font-style:normal;font-size:.75rem}
+.brand-ocs{border:1px solid var(--borde);border-top:none}
+.oc-row{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--borde);cursor:pointer;transition:background .13s;background:#fff;flex-wrap:wrap}
+.oc-row:last-child{border-bottom:none}
+.oc-row:hover{background:#f0faf4}
+.oc-row.expanded{background:#f0faf4}
+.oc-num{font-weight:700;font-size:.88rem;min-width:160px;color:var(--v)}
+.oc-meta{display:flex;gap:14px;flex:1;flex-wrap:wrap;font-size:.8rem;color:#666}
+.oc-meta strong{color:var(--texto)}
+.oc-expand{border-bottom:1px solid var(--borde);overflow-x:auto}
+.oc-expand table{border-radius:0;box-shadow:none;margin:0}
+.oc-expand th{background:#f0faf4;color:var(--v);font-size:.76rem}
+.oc-expand-foot{padding:10px 16px;font-size:.78rem;color:#888;display:flex;gap:16px;align-items:center;background:#f8f9fa;flex-wrap:wrap}
+
+/* ── Pagination ── */
+.pag-ctrl{display:flex;align-items:center;justify-content:center;gap:5px;padding:14px 0;flex-wrap:wrap}
+.pag-btn{padding:5px 12px;border:1.5px solid var(--borde);border-radius:7px;background:#fff;cursor:pointer;font-size:.82rem;font-weight:600;transition:all .13s;color:#555}
+.pag-btn:hover:not([disabled]){background:#f0faf4;border-color:var(--v);color:var(--v)}
+.pag-btn.active{background:var(--v);color:#fff;border-color:var(--v)}
+.pag-btn[disabled]{opacity:.35;cursor:not-allowed}
+.pag-info{font-size:.78rem;color:#aaa;padding:0 6px}
+
+/* ── Dashboard ── */
+.kpi2{background:#fff;border-radius:12px;padding:18px 20px;box-shadow:var(--sombra);display:flex;align-items:center;gap:14px}
+.kpi2-ico{font-size:2rem;line-height:1}
+.kpi2-body .num{font-size:2rem;font-weight:800;line-height:1.1}
+.kpi2-body .lbl{font-size:.76rem;color:#888;margin-top:3px}
+.kpi2.v .num{color:var(--v)}.kpi2.r .num{color:var(--r)}.kpi2.am .num{color:var(--am)}.kpi2.az .num{color:var(--az)}
+.kpi2.v{border-top:4px solid var(--v)}.kpi2.r{border-top:4px solid var(--r)}.kpi2.am{border-top:4px solid var(--am)}.kpi2.az{border-top:4px solid var(--az)}
+
+@media(max-width:900px){.dash-grid,.recep-layout{grid-template-columns:1fr}.content{padding:10px}.fg2,.fg3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📦 Inventario — Naka Outdoors</h1>
+  <div class="hright">
+    <div class="user-info">
+      <span id="hdr-nombre"></span>
+      <span class="user-rol" id="hdr-rol"></span>
+    </div>
+    <button class="btn-logout" onclick="doLogout()">Salir</button>
+    <div class="live"><div class="ldot"></div>EN VIVO</div>
+  </div>
+</header>
+
+<div class="tabs" id="tabs-bar">
+  <button class="tb active"  data-tab="dashboard"   onclick="setTab('dashboard',this)">🏠 Inicio</button>
+  <button class="tb"         data-tab="recepcion"   onclick="setTab('recepcion',this)">📥 Recepción</button>
+  <button class="tb"         data-tab="ocs"         onclick="setTab('ocs',this)">📋 Órdenes de Compra</button>
+  <button class="tb"         data-tab="stock"       onclick="setTab('stock',this)">📊 Stock</button>
+  <button class="tb"         data-tab="egreso"      onclick="setTab('egreso',this)">📤 Egreso</button>
+  <button class="tb"         data-tab="historial"   onclick="setTab('historial',this)">🕐 Historial</button>
+  <button class="tb"         data-tab="sesiones"    onclick="setTab('sesiones',this)">📁 Sesiones</button>
+  <button class="tb" style="display:none" data-tab="productos"   onclick="setTab('productos',this)" id="tab-btn-productos">🏷 Productos</button>
+  <button class="tb"                     data-tab="proveedores" onclick="setTab('proveedores',this)">🏢 Proveedores</button>
+  <button class="tb" style="display:none" data-tab="usuarios"   onclick="setTab('usuarios',this)" id="tab-btn-usuarios">⚙ Configuración</button>
+</div>
+
+<div class="content">
+
+<!-- ═══ DASHBOARD ═══ -->
+<div id="tab-dashboard" class="tab-panel active">
+  <!-- KPIs -->
+  <div id="dash-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:20px"></div>
+
+  <!-- OCs próximas + recepción en curso -->
+  <div class="dash-grid" style="margin-bottom:16px">
+    <div class="panel">
+      <div class="ptit">🚚 Cargamentos próximos <span style="font-size:.76rem;color:#888;font-weight:400" id="dash-prox-sub"></span></div>
+      <div id="dash-proximos"><div class="empty">Sin cargamentos pendientes</div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="panel">
+        <div class="ptit">⏳ En recepción ahora</div>
+        <div id="dash-en-recepcion"><div class="empty">No hay recepciones en curso</div></div>
+      </div>
+      <div class="panel">
+        <div class="ptit">🕐 Actividad reciente</div>
+        <div id="dash-actividad"><div class="empty">Sin actividad reciente</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Faltantes por OC -->
+  <div class="panel" id="dash-alertas-panel" style="display:none">
+    <div class="ptit">⚠️ Faltantes por OC</div>
+    <div id="dash-alertas"></div>
+  </div>
+</div>
+
+<!-- ═══ RECEPCIÓN ═══ -->
+<div id="tab-recepcion" class="tab-panel">
+  <div id="recep-inicio">
+    <div style="max-width:560px">
+      <h2 style="margin-bottom:16px;color:var(--v)">📥 Iniciar Recepción de Mercadería</h2>
+      <div class="fr"><label>Tu nombre *</label>
+        <input id="rec-usuario" placeholder="Quién está recibiendo...">
+      </div>
+      <div class="fr"><label>Vincular a Orden de Compra <span style="color:#aaa;font-weight:400">(recomendado)</span></label>
+        <select id="rec-oc">
+          <option value="">— Sin OC (ingreso libre) —</option>
+        </select>
+      </div>
+      <div id="rec-oc-preview" style="display:none;background:#f0faf4;border:1px solid var(--v);border-radius:8px;padding:12px;margin-bottom:12px;font-size:.84rem"></div>
+      <div class="fg2">
+        <div class="fr"><label>N° Remito / Documento</label>
+          <input id="rec-remito" placeholder="RMT-0001">
+        </div>
+        <div class="fr"><label>Proveedor <span style="color:#aaa;font-weight:400">(se completa solo con OC)</span></label>
+          <select id="rec-proveedor"><option value="">— Seleccionar —</option></select>
+        </div>
+      </div>
+      <div class="fr"><label>Notas</label>
+        <textarea id="rec-notas" placeholder="Dejá registrado cualquier información relevante sobre el cargamento recibido. Ej: llegaron 3 bultos de 4, caja dañada, diferencia en remito..."></textarea>
+      </div>
+      <button class="btn bv blg" style="width:100%" onclick="iniciarSesion()">✅ Iniciar sesión de recepción</button>
+      <div id="sesion-pausada-wrap" style="display:none;margin-top:12px;background:#fff3cd;border:1px solid #ffc107;border-radius:9px;padding:12px 14px">
+        <div style="font-weight:700;color:#856404;margin-bottom:8px">⏸ Sesión pausada en curso</div>
+        <div id="sesion-pausada-info" style="font-size:.85rem;color:#555;margin-bottom:10px"></div>
+        <button class="btn bv" style="width:100%" onclick="retomarSesionPausada()">▶ Retomar sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="recep-activa" style="display:none">
+    <div class="recep-layout">
+      <!-- Panel izquierdo: scanner -->
+      <div>
+        <div class="panel">
+          <div id="ses-header" style="background:#f0faf4;border-radius:8px;padding:11px;margin-bottom:14px;font-size:.83rem"></div>
+          <div class="ptit" style="margin-bottom:12px">🔍 Escanear o buscar producto</div>
+          <div class="scan-wrap">
+            <input class="scan-input" id="scanner" placeholder="Escaneá el código o escribí el nombre..."
+              autocomplete="off" autofocus oninput="onScan()" onkeydown="onScanKey(event)">
+            <span class="scan-ico">📷</span>
+          </div>
+          <div class="suger" id="suger"></div>
+
+          <!-- Botón cámara para celular -->
+          <button type="button" id="btn-camara" onclick="abrirCamara()"
+            style="width:100%;padding:13px;margin-bottom:10px;background:#1a3c2e;color:#fff;border:none;border-radius:9px;font-size:1rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
+            📷 Escanear con cámara
+          </button>
+
+          <!-- Alerta producto fuera de OC -->
+          <div id="fuera-oc-alert" style="display:none;background:#fdf2f2;border:2px solid var(--r);border-radius:9px;padding:10px 13px;margin-bottom:10px;font-size:.83rem">
+            <div style="font-weight:700;color:var(--r);font-size:.9rem;margin-bottom:4px">⛔ PRODUCTO FUERA DE ESTA OC</div>
+            <div style="color:#555">Este producto <strong id="fuera-oc-nombre"></strong> no figura en la Orden de Compra activa. Quedará registrado como ingreso no esperado.</div>
+          </div>
+
+          <div class="prod-found" id="prod-found">
+            <div class="pf-code" id="pf-code"></div>
+            <div class="pf-name" id="pf-name"></div>
+            <div class="pf-cat"  id="pf-cat"></div>
+            <div class="pf-stock">
+              <span id="pf-oc-esperado" class="pf-ok"></span>
+              <span id="pf-ya-recibido" class="pf-warn" style="display:none"></span>
+            </div>
+          </div>
+
+          <div class="dup-alert" id="dup-alert">
+            ⚠️ <strong>Ya pickeado en esta sesión.</strong> La cantidad se va a sumar al total.
+          </div>
+
+          <div id="qty-wrap" style="display:none">
+            <div class="fr">
+              <label>Cantidad recibida *</label>
+              <input type="number" id="rec-qty" min="1" placeholder="0"
+                style="font-size:1.35rem;text-align:center;font-weight:700;padding:11px"
+                oninput="onQty()">
+            </div>
+            <div class="qty-doble" id="qty-doble" style="display:none">
+              <input type="number" id="rec-qty2" style="display:none">
+              <div id="qty-fb"></div>
+            </div>
+
+            <div class="confirm-box" id="confirm-box">
+              <div style="font-size:.75rem;color:#856404;font-weight:700;margin-bottom:7px">⚠️ CONFIRMÁ ANTES DE GRABAR</div>
+              <div class="confirm-prod" id="conf-prod"></div>
+              <div class="confirm-det"  id="conf-det"></div>
+              <div class="confirm-acts">
+                <button class="btn bo" onclick="cancelConfirm()">✕ Cancelar</button>
+                <button class="btn bv" id="btn-ok" onclick="confirmarItem()">✔ Confirmar ingreso</button>
+              </div>
+            </div>
+            <button class="btn bv btn-conf" id="btn-agregar" onclick="mostrarConfirm()">➕ Agregar a la recepción</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel derecho: lista sesión -->
+      <div class="panel">
+        <div class="ptit">
+          <span>📋 Ítems en esta sesión</span>
+          <span id="ses-cnt" style="font-size:.78rem;color:#888"></span>
+        </div>
+        <div id="oc-progreso-wrap" style="display:none;margin-bottom:14px">
+          <div style="font-size:.8rem;color:#555;margin-bottom:4px;display:flex;justify-content:space-between">
+            <span>Progreso contra OC</span><span id="oc-prog-pct"></span>
+          </div>
+          <div class="prog-wrap"><div class="prog-bar prog-v" id="oc-prog-bar" style="width:0%"></div></div>
+          <div style="font-size:.76rem;color:#aaa;margin-top:3px" id="oc-prog-det"></div>
+        </div>
+        <div id="ses-alertas" style="display:none;margin-bottom:10px"></div>
+        <div class="ses-items" id="ses-items"><div class="empty">Escaneá el primer producto</div></div>
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <div style="display:flex;gap:10px">
+        <button class="btn" style="flex:1;background:#6c757d;color:#fff" onclick="pausarSesion()">⏸ Pausar sesión</button>
+        <button class="btn br" style="flex:2" onclick="pedirCerrar()">🔒 Cerrar y generar reporte</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ÓRDENES DE COMPRA ═══ -->
+<div id="tab-ocs" class="tab-panel">
+  <div class="toolbar">
+    <span style="font-weight:700;color:#555">Órdenes de Compra</span>
+    <div style="display:flex;gap:8px">
+      <button class="btn baz" onclick="abrirCruceTipo()">🏷 CRUCE NUEVO/REPO</button>
+      <button class="btn bv" onclick="abrirModalOC()">+ Nueva OC</button>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>#</th><th>N° OC</th><th>Proveedor</th><th>Emisión</th><th>Llegada estimada</th><th>Días</th><th>Ítems</th><th>Unidades</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <tbody id="tabla-ocs"></tbody>
+  </table>
+  <div id="oc-detalle" style="display:none;margin-top:20px">
+    <div class="panel">
+      <div class="ptit" id="oc-det-titulo">
+        <span>Detalle de OC</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn bo bsm" onclick="abrirModalItemOC()">+ Ítem</button>
+          <button class="btn bv bsm" onclick="iniciarRecepcionDesdeOC()">▶ Iniciar recepción</button>
+        </div>
+      </div>
+      <div id="oc-det-info" style="display:flex;gap:20px;flex-wrap:wrap;font-size:.83rem;color:#555;margin-bottom:14px"></div>
+      <div class="prog-wrap" style="margin-bottom:4px"><div class="prog-bar prog-v" id="oc-det-bar" style="width:0%"></div></div>
+      <div class="prog-label" id="oc-det-prog-lbl" style="margin-bottom:14px"></div>
+
+      <!-- Resumen de discrepancias -->
+      <div id="oc-det-sumario" style="display:none;margin-bottom:16px"></div>
+
+      <!-- Clasificación NUEVO/REPO -->
+      <div id="oc-tipo-wrap" style="background:#f0f7ff;border:1px solid #b8d4f0;border-radius:8px;padding:12px 14px;margin-bottom:14px">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:200px">
+            <div style="font-weight:600;font-size:.85rem;color:#1a5276;margin-bottom:2px">🏷 Clasificar productos (NUEVO / REPO)</div>
+            <div style="font-size:.78rem;color:#555">Subí el listado de productos de la marca para identificar cuáles son nuevos y cuáles son reposición.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <div id="oc-tipo-estado" style="font-size:.78rem;color:#555"></div>
+            <button class="btn baz bsm" onclick="document.getElementById('inp-oc-tipo').click()">📥 Subir archivo</button>
+            <input type="file" id="inp-oc-tipo" accept=".xlsx,.xls,.csv" style="display:none" onchange="previsualizarCruceOC(this)">
+          </div>
+        </div>
+        <!-- Preview y confirmación -->
+        <div id="oc-tipo-preview" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid #b8d4f0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <div id="oc-tipo-preview-txt" style="flex:1;font-size:.83rem"></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn bo bsm" onclick="cancelarCruceOC()">Cancelar</button>
+            <button class="btn bv bsm" onclick="confirmarCruceOC()">✔ Confirmar y guardar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filtros NUEVO/REPO -->
+      <div id="oc-det-filtros" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <span style="font-size:.82rem;color:#666;font-weight:600">Filtrar:</span>
+        <button class="btn bsm oc-tipo-fil active" data-fil="todos" onclick="filtrarOCTipo('todos')" style="background:#1a3c2e;color:#fff">Todos <span id="oc-fil-cnt-todos"></span></button>
+        <button class="btn bsm oc-tipo-fil" data-fil="nuevo" onclick="filtrarOCTipo('nuevo')" style="background:#f8d7e8;color:#d63384;border:1px solid #d63384">NUEVO <span id="oc-fil-cnt-nuevo"></span></button>
+        <button class="btn bsm oc-tipo-fil" data-fil="repo" onclick="filtrarOCTipo('repo')" style="background:#d0e8ff;color:#0d6efd;border:1px solid #0d6efd">REPO <span id="oc-fil-cnt-repo"></span></button>
+        <button class="btn bsm oc-tipo-fil" data-fil="sin" onclick="filtrarOCTipo('sin')" style="background:#f5f5f5;color:#888;border:1px solid #ccc">Sin clasificar <span id="oc-fil-cnt-sin"></span></button>
+      </div>
+      <table>
+        <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Pedido</th><th>Recibido</th><th>Diff</th><th>Estado</th><th></th></tr></thead>
+        <tbody id="oc-det-items"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ STOCK ═══ -->
+<div id="tab-stock" class="tab-panel">
+  <div class="dash-kpis" id="resumen-cards" style="margin-bottom:14px"></div>
+
+  <div class="toolbar" style="margin-bottom:14px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="vt-wrap">
+        <button class="vt-btn active" id="vt-oc"   onclick="setStockView('oc')">📋 Por Orden de Compra</button>
+        <button class="vt-btn"        id="vt-prod" onclick="setStockView('prod')">📦 Por Producto</button>
+      </div>
+      <input class="sbox" id="buscar-stock" placeholder="Buscar OC, marca o producto..." oninput="filtrarStock()" style="width:230px">
+      <select id="filtro-cat" onchange="filtrarStock()" style="padding:7px 10px;border:1px solid var(--borde);border-radius:7px;font-size:.83rem">
+        <option value="">Todas las categorías</option>
+      </select>
+      <select id="filtro-estado-stock" onchange="filtrarStock()" style="padding:7px 10px;border:1px solid var(--borde);border-radius:7px;font-size:.83rem">
+        <option value="">Todos los estados OC</option>
+        <option value="pendiente">Pendiente</option>
+        <option value="en_recepcion">En recepción</option>
+        <option value="completada">Completada</option>
+        <option value="parcial">Parcial</option>
+      </select>
+      <select id="filtro-tipo-stock" onchange="filtrarStock()" style="padding:7px 10px;border:1px solid var(--borde);border-radius:7px;font-size:.83rem">
+        <option value="">🏷 Todos (nuevo/repo)</option>
+        <option value="nuevo">🩷 NUEVO</option>
+        <option value="repo">🔵 REPO</option>
+        <option value="sin">— Sin clasificar</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn bo" onclick="exportarCSV('stock')">⬇ Exportar CSV</button>
+      <button class="btn baz" id="btn-importar-tipo" onclick="abrirCruceTipo()">🏷 CRUCE NUEVO/REPO</button>
+      <input type="file" id="inp-importar-tipo" accept=".xlsx,.xls,.csv" style="display:none" onchange="importarTipoProductos(this)">
+    </div>
+  </div>
+
+  <!-- Vista por OC (default) -->
+  <div id="stock-view-oc">
+    <div id="stock-oc-grupos"><div class="empty">Cargando...</div></div>
+  </div>
+
+  <!-- Vista por producto -->
+  <div id="stock-view-prod" style="display:none">
+    <table>
+      <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Stock actual</th><th>Mínimo</th><th>Estado</th></tr></thead>
+      <tbody id="tabla-stock"></tbody>
+    </table>
+    <div id="stock-pag-ctrl" class="pag-ctrl"></div>
+  </div>
+</div>
+
+<!-- ═══ EGRESO ═══ -->
+<div id="tab-egreso" class="tab-panel">
+  <div style="max-width:520px">
+    <h2 style="margin-bottom:16px;color:var(--n)">📤 Registrar Egreso</h2>
+    <div class="fr"><label>Producto *</label><select id="egr-prod"></select></div>
+    <div class="fg2">
+      <div class="fr"><label>Cantidad *</label><input type="number" id="egr-qty" min="1" placeholder="0"></div>
+      <div class="fr"><label>Motivo</label>
+        <select id="egr-motivo">
+          <option value="">— Seleccionar —</option>
+          <option>Venta</option><option>Uso interno</option><option>Merma / Daño</option>
+          <option>Devolución a proveedor</option><option>Otro</option>
+        </select>
+      </div>
+    </div>
+    <div class="fr"><label>Notas</label><textarea id="egr-notas" placeholder="Observaciones..."></textarea></div>
+    <button class="btn bn" style="width:100%;padding:12px;font-size:.95rem" onclick="registrarEgreso()">✅ Confirmar Egreso</button>
+  </div>
+</div>
+
+<!-- ═══ HISTORIAL ═══ -->
+<div id="tab-historial" class="tab-panel">
+  <div class="toolbar">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <select id="filtro-tipo" onchange="cargarHistorial()" style="padding:7px;border:1px solid var(--borde);border-radius:7px;font-size:.83rem">
+        <option value="">Todos los tipos</option>
+        <option value="ingreso">Ingresos</option><option value="egreso">Egresos</option>
+      </select>
+      <select id="filtro-prod-hist" onchange="cargarHistorial()" style="padding:7px;border:1px solid var(--borde);border-radius:7px;font-size:.83rem">
+        <option value="">Todos los productos</option>
+      </select>
+    </div>
+    <button class="btn bo" onclick="exportarCSV('movimientos')">⬇ Exportar</button>
+  </div>
+  <table>
+    <thead><tr><th>Fecha</th><th>Tipo</th><th>Producto</th><th>Cant.</th><th>Proveedor</th><th>Remito</th><th>Sesión</th><th>Usuario</th><th>Notas</th></tr></thead>
+    <tbody id="tabla-hist"></tbody>
+  </table>
+</div>
+
+<!-- ═══ SESIONES ═══ -->
+<div id="tab-sesiones" class="tab-panel">
+  <div class="toolbar"><span style="font-weight:700;color:#555">Sesiones de recepción</span></div>
+  <table>
+    <thead><tr><th>#</th><th>Fecha inicio</th><th>OC</th><th>Responsable</th><th>Proveedor</th><th>Ítems</th><th>Unidades</th><th>Estado</th><th>Reporte</th></tr></thead>
+    <tbody id="tabla-ses"></tbody>
+  </table>
+  <div id="ses-detalle" style="display:none;margin-top:18px">
+    <div class="panel">
+      <div class="ptit" id="ses-det-tit">Detalle</div>
+      <table>
+        <thead><tr><th>Código</th><th>Producto</th><th>Esperado</th><th>Recibido</th><th>Diff</th><th>Estado</th><th>Confirmado por</th></tr></thead>
+        <tbody id="ses-det-items"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ PRODUCTOS ═══ -->
+<div id="tab-productos" class="tab-panel">
+  <div class="toolbar">
+    <span style="font-weight:700;color:#555">Productos</span>
+    <button class="btn bv" onclick="abrirModalProd()">+ Nuevo producto</button>
+  </div>
+  <table>
+    <thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Unidad</th><th>Stock Mín.</th><th>Acciones</th></tr></thead>
+    <tbody id="tabla-prods"></tbody>
+  </table>
+</div>
+
+<!-- ═══ PROVEEDORES ═══ -->
+<div id="tab-proveedores" class="tab-panel">
+  <div class="toolbar">
+    <span style="font-weight:700;color:#555">Proveedores</span>
+    <button class="btn bv" onclick="abrirModalProv()">+ Nuevo proveedor</button>
+  </div>
+  <table>
+    <thead><tr><th>Nombre</th><th>Contacto</th></tr></thead>
+    <tbody id="tabla-provs"></tbody>
+  </table>
+</div>
+
+<!-- ═══ CONFIGURACIÓN (solo admin) ═══ -->
+<div id="tab-usuarios" class="tab-panel">
+
+  <div class="panel">
+    <div class="ptit">
+      👥 Usuarios
+      <button class="btn bv bsm" onclick="abrirModalUsuario()">+ Nuevo usuario</button>
+    </div>
+
+    <!-- Leyenda de roles -->
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+      <div style="background:#f8f9fa;border-radius:8px;padding:8px 14px;font-size:.78rem;border-left:3px solid var(--v)">
+        <strong>Picker</strong><br><span style="color:#666">Recepción y stock</span>
+      </div>
+      <div style="background:#f8f9fa;border-radius:8px;padding:8px 14px;font-size:.78rem;border-left:3px solid var(--r)">
+        <strong>Admin</strong><br><span style="color:#666">Acceso total + configuración</span>
+      </div>
+    </div>
+
+    <table>
+      <thead><tr><th>Usuario</th><th>Nombre completo</th><th>Rol</th><th>Último acceso</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <tbody id="tabla-usuarios"></tbody>
+    </table>
+  </div>
+
+</div>
+
+</div><!-- /content -->
+
+<!-- Overlay cámara en tiempo real -->
+<div id="cam-overlay" style="display:none;position:fixed;inset:0;z-index:3000;background:#000;flex-direction:column">
+  <div style="position:relative;flex:1;overflow:hidden">
+    <video id="cam-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+    <!-- guía visual -->
+    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none">
+      <div style="width:80%;height:100px;border:3px solid #4ade80;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.45)"></div>
+    </div>
+  </div>
+  <div style="padding:16px;background:#111;display:flex;align-items:center;gap:12px">
+    <span id="cam-msg" style="color:#fff;font-size:.9rem;flex:1">Apuntá al código de barras...</span>
+    <button onclick="cerrarCamara()" style="background:#c0392b;color:#fff;border:none;border-radius:8px;padding:10px 20px;font-size:.95rem;font-weight:700">✕ Cerrar</button>
+  </div>
+</div>
+<!-- ═══ Modales ═══ -->
+<div class="mo" id="mo-oc">
+  <div class="md" style="max-width:600px">
+    <h2 id="mo-oc-tit">Nueva Orden de Compra</h2>
+    <input type="hidden" id="edit-oc-id">
+
+    <!-- Sección de archivos — solo visible al crear -->
+    <div id="oc-archivos-wrap">
+      <!-- Archivo OC -->
+      <div style="border:2px dashed #b0c4b8;border-radius:10px;padding:14px 16px;margin-bottom:12px;cursor:pointer;transition:border-color .2s"
+           id="oc-drop-oc" onclick="document.getElementById('oc-xls-input').click()"
+           ondragover="event.preventDefault();this.style.borderColor='var(--v)'"
+           ondragleave="this.style.borderColor='#b0c4b8'"
+           ondrop="event.preventDefault();this.style.borderColor='#b0c4b8';onOCXlsDrop(event)">
+        <div style="display:flex;align-items:center;gap:12px">
+          <span style="font-size:1.6rem">📂</span>
+          <div>
+            <div style="font-weight:700;font-size:.88rem;color:var(--v)">Archivo de Orden de Compra <span style="color:var(--r)">*</span></div>
+            <div style="font-size:.77rem;color:#777" id="oc-xls-label">Hacé clic o arrastrá el XLS exportado de Flexxus — se autocompletan los datos</div>
+          </div>
+        </div>
+        <input type="file" id="oc-xls-input" accept=".xls,.xlsx" style="display:none" onchange="onNuevaOCXls(this)">
+      </div>
+
+      <!-- Archivo catálogo marca (opcional) -->
+      <div style="border:2px dashed #c8d8e8;border-radius:10px;padding:14px 16px;margin-bottom:16px;cursor:pointer;transition:border-color .2s;background:#f8fbff"
+           onclick="document.getElementById('oc-catalogo-input').click()"
+           ondragover="event.preventDefault();this.style.borderColor='var(--az)'"
+           ondragleave="this.style.borderColor='#c8d8e8'"
+           ondrop="event.preventDefault();this.style.borderColor='#c8d8e8';onCatalogoXlsDrop(event)">
+        <div style="display:flex;align-items:center;gap:12px">
+          <span style="font-size:1.6rem">🏷</span>
+          <div>
+            <div style="font-weight:700;font-size:.88rem;color:var(--az)">Listado de productos de la marca <span style="color:#aaa;font-weight:400">(opcional)</span></div>
+            <div style="font-size:.77rem;color:#777" id="oc-catalogo-label">Subí aquí el listado de productos de la marca existente — servirá para identificar productos nuevos de ya existentes (reposición). Se puede cargar después.</div>
+          </div>
+        </div>
+        <input type="file" id="oc-catalogo-input" accept=".xls,.xlsx,.csv" style="display:none" onchange="onCatalogoSeleccionado(this)">
+      </div>
+
+      <div id="oc-xls-preview" style="display:none;background:#f0faf4;border:1px solid var(--v);border-radius:8px;padding:10px 13px;margin-bottom:14px;font-size:.82rem"></div>
+    </div>
+
+    <!-- Campos de la OC (autocompletados o manuales) -->
+    <div style="border-top:1px solid var(--borde);padding-top:14px;margin-bottom:4px">
+      <div style="font-size:.77rem;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">Datos de la OC</div>
+    </div>
+    <div class="fg2">
+      <div class="fr"><label>N° OC *</label><input id="oc-numero" placeholder="OC-00001487"></div>
+      <div class="fr"><label>Proveedor</label><select id="oc-prov"><option value="">—</option></select></div>
+    </div>
+    <div class="fg2">
+      <div class="fr"><label>Fecha emisión</label><input type="date" id="oc-emision"></div>
+      <div class="fr"><label>Fecha estimada de llegada</label><input type="date" id="oc-llegada"></div>
+    </div>
+    <div class="fg2">
+      <div class="fr"><label>Moneda</label>
+        <select id="oc-moneda"><option>USD</option><option>EUR</option><option>ARS</option><option>EURO NAKA</option></select>
+      </div>
+      <div class="fr"><label>Total</label><input type="number" id="oc-total" placeholder="0.00" step="0.01"></div>
+    </div>
+    <div class="fr"><label>Notas</label><textarea id="oc-notas" placeholder="Observaciones..."></textarea></div>
+    <div class="macts">
+      <button class="btn bo" onclick="cerrarMo('mo-oc')">Cancelar</button>
+      <button class="btn bv" id="btn-guardar-oc" onclick="guardarOC()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="mo" id="mo-oc-item">
+  <div class="md">
+    <h2>Agregar ítem a OC</h2>
+    <div class="fr"><label>Producto *</label>
+      <input id="oc-item-buscar" placeholder="Escribí código o nombre..." oninput="buscarParaOC()">
+      <div class="suger" id="suger-oc" style="margin-top:4px"></div>
+      <input type="hidden" id="oc-item-prod-id">
+      <div id="oc-item-prod-sel" style="display:none;margin-top:6px;background:#f0faf4;padding:7px 10px;border-radius:6px;font-size:.83rem"></div>
+    </div>
+    <div class="fg2">
+      <div class="fr"><label>Cantidad pedida *</label><input type="number" id="oc-item-qty" min="1" placeholder="0"></div>
+      <div class="fr"><label>Precio unitario</label><input type="number" id="oc-item-precio" placeholder="0.00" step="0.01"></div>
+    </div>
+    <div class="macts">
+      <button class="btn bo" onclick="cerrarMo('mo-oc-item')">Cancelar</button>
+      <button class="btn bv" onclick="guardarItemOC()">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<div class="mo" id="mo-prod">
+  <div class="md">
+    <h2 id="mo-prod-tit">Nuevo Producto</h2>
+    <input type="hidden" id="edit-prod-id">
+    <div class="fg2">
+      <div class="fr"><label>Código *</label><input id="prod-cod" placeholder="EAN / SKU"></div>
+      <div class="fr"><label>Nombre *</label><input id="prod-nom" placeholder="Nombre del producto"></div>
+    </div>
+    <div class="fg2">
+      <div class="fr"><label>Categoría</label><input id="prod-cat" placeholder="Ej: Cuerdas"></div>
+      <div class="fr"><label>Unidad</label>
+        <select id="prod-uni"><option>unidad</option><option>par</option><option>caja</option><option>kg</option><option>litro</option><option>metro</option></select>
+      </div>
+    </div>
+    <div class="fr"><label>Stock Mínimo</label><input type="number" id="prod-min" value="0" min="0"></div>
+    <div class="macts">
+      <button class="btn bo" onclick="cerrarMo('mo-prod')">Cancelar</button>
+      <button class="btn bv" onclick="guardarProd()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="mo" id="mo-prov">
+  <div class="md">
+    <h2>Nuevo Proveedor</h2>
+    <div class="fr"><label>Nombre *</label><input id="prov-nom" placeholder="Nombre del proveedor"></div>
+    <div class="fr"><label>Contacto</label><input id="prov-con" placeholder="Teléfono / email"></div>
+    <div class="macts">
+      <button class="btn bo" onclick="cerrarMo('mo-prov')">Cancelar</button>
+      <button class="btn bv" onclick="guardarProv()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="mo" id="mo-faltantes-rev">
+  <div class="md" style="max-width:520px">
+    <h2>⚠️ Productos con faltante</h2>
+    <p style="font-size:.85rem;color:#555;margin-bottom:14px">Antes de cerrar, indicá qué pasó con cada producto que no llegó completo.</p>
+    <div id="faltantes-lista" style="display:flex;flex-direction:column;gap:10px;max-height:50vh;overflow-y:auto;margin-bottom:16px"></div>
+    <div class="macts">
+      <button class="btn bo" onclick="cerrarMo('mo-faltantes-rev')">Cancelar</button>
+      <button class="btn br" id="btn-confirmar-faltantes" onclick="confirmarFaltantes()">Continuar →</button>
+    </div>
+  </div>
+</div>
+
+<div class="mo" id="mo-cerrar-ses">
+  <div class="md">
+    <h2>🔒 Cerrar sesión de recepción</h2>
+    <p style="font-size:.86rem;color:#555;margin-bottom:14px">Al cerrar se genera un reporte CSV con todo lo recibido y las discrepancias contra la OC.</p>
+    <div id="res-cierre" style="background:#f8f9fa;border-radius:7px;padding:12px;margin-bottom:14px;font-size:.84rem"></div>
+    <div class="fr"><label>Notas de cierre</label>
+      <textarea id="notas-cierre" placeholder="Dejá registrado cualquier información relevante: faltantes, daños, acuerdos con el proveedor, pendientes para próximo envío..."></textarea>
+    </div>
+    <div class="macts">
+      <button class="btn bo" onclick="cerrarMo('mo-cerrar-ses')">Cancelar</button>
+      <button class="btn br" onclick="confirmarCierre()">🔒 Cerrar y descargar reporte</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal usuario -->
+<div class="mo" id="mo-usuario">
+  <div class="md">
+    <h2 id="mo-usuario-tit">Nuevo Usuario</h2>
+    <input type="hidden" id="edit-usuario-id">
+    <div class="fg2">
+      <div class="fr"><label>Username *</label><input id="usr-username" placeholder="ej: maria.garcia" autocomplete="off"></div>
+      <div class="fr"><label>Nombre completo *</label><input id="usr-nombre" placeholder="María García"></div>
+    </div>
+    <div class="fg2">
+      <div class="fr"><label>Contraseña <span id="pwd-hint" style="color:#aaa;font-weight:400">(dejar vacío para no cambiar)</span></label>
+        <input type="password" id="usr-password" placeholder="Mínimo 4 caracteres" autocomplete="new-password"></div>
+      <div class="fr"><label>Rol *</label>
+        <select id="usr-rol">
+          <option value="operario">Picker — recepción y stock</option>
+          <option value="admin">Admin — acceso total + configuración</option>
+        </select>
+      </div>
+    </div>
+    <div class="fr" id="usr-activo-wrap" style="display:none">
+      <label><input type="checkbox" id="usr-activo" style="width:auto;margin-right:6px">Usuario activo</label>
+    </div>
+    <div style="background:#f8f9fa;border-radius:8px;padding:12px;font-size:.8rem;color:#666;margin-top:4px">
+      <strong>Permisos por rol:</strong><br>
+      🟢 <strong>Picker:</strong> Ver stock, escanear y confirmar ítems en recepción<br>
+      🔴 <strong>Admin:</strong> Acceso total + Configuración (gestión de usuarios)
+    </div>
+    <div class="macts">
+      <button class="btn bo" onclick="cerrarMo('mo-usuario')">Cancelar</button>
+      <button class="btn bv" onclick="guardarUsuario()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal importar XLS (crear OC) -->
+<div class="mo" id="mo-importar-xls">
+  <div class="md" style="width:560px">
+    <h2>📂 Importar OC desde XLS / XLSX</h2>
+    <div class="fr">
+      <label>Archivo XLS / XLSX *</label>
+      <input type="file" id="xls-archivo" accept=".xls,.xlsx" onchange="onXlsSeleccionado()">
+    </div>
+    <div id="xls-preview" style="display:none;background:#f0faf4;border:1px solid var(--v);border-radius:8px;padding:12px;margin-bottom:14px;font-size:.83rem"></div>
+    <div class="fr"><label>N° OC <span style="color:#aaa;font-weight:400">(se detecta automáticamente)</span></label>
+      <input id="xls-numero" placeholder="OC-00001491">
+    </div>
+    <div id="xls-resultado" style="display:none;border-radius:8px;padding:12px;margin-bottom:12px;font-size:.84rem"></div>
+    <div class="macts">
+      <button class="btn bo" onclick="cerrarMo('mo-importar-xls')">Cancelar</button>
+      <button class="btn bv" id="btn-importar-xls" onclick="ejecutarImportacion()">📂 Importar OC</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal CRUCE NUEVO/REPO -->
+<div class="mo" id="mo-cruce-tipo">
+  <div class="md" style="width:580px">
+    <h2>🏷 Cruce NUEVO / REPO</h2>
+    <p style="font-size:.84rem;color:#555;margin-bottom:16px">
+      Subí el listado de productos de la marca para que el sistema pueda identificar cuáles códigos de la OC son reposición y cuáles son nuevos.
+    </p>
+    <div class="fr">
+      <label>OC a clasificar *</label>
+      <select id="cruce-oc-sel" style="width:100%;padding:8px 10px;border:1px solid var(--borde);border-radius:7px;font-size:.84rem">
+        <option value="">— Seleccioná una OC —</option>
+      </select>
+    </div>
+    <div class="fr">
+      <label>Listado de productos de la marca (XLS / XLSX / CSV) *</label>
+      <input type="file" id="cruce-archivo" accept=".xls,.xlsx,.csv">
+    </div>
+    <div style="background:#f8f9fa;border-radius:7px;padding:10px 13px;font-size:.78rem;color:#555;margin-bottom:14px">
+      <strong>Formato del archivo:</strong> debe tener al menos una columna con el <strong>código de producto</strong>. El sistema compara esos códigos con los de la OC seleccionada:<br>
+      · Si el código <strong>ya existe</strong> en el listado de la marca → <span style="background:#0d6efd;color:#fff;padding:0 5px;border-radius:4px;font-size:.72rem">REPO</span><br>
+      · Si el código <strong>no aparece</strong> en el listado → <span style="background:#d63384;color:#fff;padding:0 5px;border-radius:4px;font-size:.72rem">NUEVO</span>
+    </div>
+    <div id="cruce-resultado" style="display:none;border-radius:8px;padding:12px;margin-bottom:12px;font-size:.84rem"></div>
+    <div class="macts">
+      <button class="btn bo" onclick="cerrarMo('mo-cruce-tipo')">Cancelar</button>
+      <button class="btn baz" id="btn-ejecutar-cruce" onclick="previsualizarCruce()">🔍 Previsualizar</button>
+      <button class="btn bv"  id="btn-confirmar-cruce" style="display:none" onclick="confirmarCruce()">✔ Confirmar y guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal cambiar contraseña -->
+<div class="mo" id="mo-cambiar-pwd">
+  <div class="md" style="width:400px">
+    <h2>🔑 Cambiar contraseña</h2>
+    <div class="fr"><label>Contraseña actual</label><input type="password" id="pwd-actual" autocomplete="current-password"></div>
+    <div class="fr"><label>Nueva contraseña</label><input type="password" id="pwd-nueva" autocomplete="new-password"></div>
+    <div class="fr"><label>Confirmar nueva</label><input type="password" id="pwd-confirmar"></div>
+    <div id="pwd-error" style="display:none;background:#fdf2f2;border:1px solid #f5c6cb;color:#721c24;padding:9px 12px;border-radius:7px;font-size:.83rem;margin-bottom:8px"></div>
+    <div class="macts">
+      <button class="btn bo" onclick="cerrarMo('mo-cambiar-pwd')">Cancelar</button>
+      <button class="btn bv" onclick="cambiarPassword()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast v" id="toast"></div>
+
+<script>
+const socket = io();
+let stockData=[], productos=[], proveedores=[], ocsData=[];
+let sesionActiva=null, itemsSesion={}, ocItemsSesion={};
+let prodSel=null, ocActiva=null;
+
+// ── Socket ────────────────────────────────────────────────────────────────────
+socket.on('stock_actualizado', d => {
+  stockData = d; ocDetalleCache = {};
+  renderResumen(); actualizarSels();
+  if(tabActivo==='stock') { if(stockView==='oc') renderStockPorOC(); else renderStock(); }
+});
+socket.on('movimiento_nuevo', () => { if(tabActivo==='historial') cargarHistorial(); });
+socket.on('sesion_item_agregado', d => { if(sesionActiva && d.sesion_id==sesionActiva.id) recargarItemsSesion(); });
+socket.on('dashboard_actualizado', () => { if(tabActivo==='dashboard') cargarDashboard(); });
+socket.on('oc_actualizada', () => { ocDetalleCache={}; if(tabActivo==='ocs') cargarOCs(); cargarOCsSelect(); if(tabActivo==='stock') renderStockPorOC(); });
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+let tabActivo = 'dashboard';
+function setTab(n,btn){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tb').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+n).classList.add('active');
+  btn.classList.add('active'); tabActivo=n;
+  if(n==='dashboard') cargarDashboard();
+  if(n==='historial') cargarHistorial();
+  if(n==='productos') cargarProds();
+  if(n==='proveedores') cargarProvs();
+  if(n==='sesiones') cargarSesiones();
+  if(n==='ocs') cargarOCs();
+  if(n==='usuarios') cargarUsuarios();
+  if(n==='stock') { if(stockView==='oc') renderStockPorOC(); else renderStock(); }
+  if(n==='recepcion' && sesionActiva) setTimeout(()=>document.getElementById('scanner').focus(),80);
+}
+
+// ══════════════════════════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════════════════════════
+async function cargarDashboard(){
+  const r = await fetch('/api/dashboard');
+  const d = await r.json();
+  const k = d.kpis;
+
+  // Calcular productos y unidades pendientes de ingreso desde las OCs pendientes/en recepción
+  const prodsPend  = d.proximas.reduce((s,o) => s + (o.total_items||0), 0);
+  const unidsPend  = d.proximas.reduce((s,o) => s + (o.total_unidades_oc||0), 0);
+  const proxima    = d.proximas.find(o => o.fecha_estimada_llegada);
+  const diasProx   = proxima ? Math.round((new Date(proxima.fecha_estimada_llegada)-new Date())/(1000*60*60*24)) : null;
+  const diasLabel  = diasProx===null ? '—' : diasProx<0 ? `Atrasado ${Math.abs(diasProx)}d` : diasProx===0 ? 'Hoy' : `En ${diasProx}d`;
+  const diasColor  = diasProx===null ? '#aaa' : diasProx<0 ? 'var(--r)' : diasProx<=3 ? 'var(--am)' : 'var(--v)';
+
+  document.getElementById('dash-kpis').innerHTML = `
+    <div class="kpi2 az"><div class="kpi2-ico">📥</div><div class="kpi2-body"><div class="num">${prodsPend}</div><div class="lbl">Productos pendientes de ingreso</div></div></div>
+    <div class="kpi2 az"><div class="kpi2-ico">📏</div><div class="kpi2-body"><div class="num">${unidsPend.toLocaleString('es-AR')}</div><div class="lbl">Unidades por recibir</div></div></div>
+    <div class="kpi2 az"><div class="kpi2-ico">📋</div><div class="kpi2-body"><div class="num">${k.ocs_pendientes}</div><div class="lbl">OCs pendientes</div></div></div>
+    <div class="kpi2 am"><div class="kpi2-ico">⏳</div><div class="kpi2-body"><div class="num">${k.ocs_en_recepcion}</div><div class="lbl">En recepción</div></div></div>
+    <div class="kpi2" style="border-top-color:${diasColor}"><div class="kpi2-ico">📅</div><div class="kpi2-body"><div class="num" style="color:${diasColor};font-size:1.5rem">${diasLabel}</div><div class="lbl">Próxima llegada${proxima?' — '+proxima.proveedor_nombre:''}</div></div></div>
+  `;
+
+  // Próximos cargamentos
+  const prox = d.proximas;
+  document.getElementById('dash-prox-sub').textContent = prox.length ? `— ${prox.length} cargamento${prox.length>1?'s':''}` : '';
+  document.getElementById('dash-proximos').innerHTML = prox.length
+    ? prox.map(p => cargoCard(p)).join('')
+    : '<div class="empty">Sin cargamentos pendientes</div>';
+
+  // En recepción ahora
+  const ses = d.sesiones_abiertas;
+  document.getElementById('dash-en-recepcion').innerHTML = ses.length
+    ? ses.map(s => sesionCard(s)).join('')
+    : '<div class="empty">No hay recepciones en curso</div>';
+
+  // Actividad reciente
+  const act = d.ultimos_movimientos;
+  document.getElementById('dash-actividad').innerHTML = act.length
+    ? act.map(m => `
+        <div class="act-item">
+          <span class="act-tipo at-${m.tipo}">${m.tipo}</span>
+          <span class="act-prod">${m.producto}</span>
+          <span class="act-qty">${m.tipo==='egreso'?'−':'+'}${m.cantidad}</span>
+          <span class="act-hora">${fmtHora(m.fecha)}</span>
+        </div>`).join('')
+    : '<div class="empty">Sin actividad reciente</div>';
+
+  // Faltantes por OC
+  try {
+    const rf = await fetch('/api/faltantes');
+    const faltantes = await rf.json();
+    const alertPanel = document.getElementById('dash-alertas-panel');
+    if(faltantes.length){
+      alertPanel.style.display='';
+      document.getElementById('dash-alertas').innerHTML = faltantes.map(g => {
+        const totalFaltante = g.items.reduce((s,i)=>s+i.faltante,0);
+        const estado = g.sesion_estado==='abierta' ? '<span class="badge ben_recepcion">EN CURSO</span>' : '<span class="badge bparcial">PARCIAL</span>';
+        return `<div style="border:1px solid #f0c040;border-radius:8px;margin-bottom:8px;overflow:hidden">
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 13px;cursor:pointer;background:#fffbea"
+               onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none';this.querySelector('.falt-arrow').textContent=this.nextElementSibling.style.display==='none'?'▶':'▼'">
+            <span class="falt-arrow" style="font-size:.8rem;color:#888">▶</span>
+            ${estado}
+            <span style="font-weight:700;flex:1">OC ${g.oc_numero}</span>
+            <span style="font-size:.82rem;color:#666">${g.proveedor_nombre||''}</span>
+            <span style="background:#c0392b;color:#fff;border-radius:20px;padding:2px 9px;font-size:.8rem;font-weight:700">${totalFaltante} u. faltantes</span>
+          </div>
+          <div style="display:none">
+            ${g.items.map(i=>{
+              const motivoLabel = i.motivo_faltante==='no_llego'
+                ? `<span style="background:#fdecea;color:#c0392b;font-size:.7rem;padding:1px 7px;border-radius:8px;font-weight:600">❌ No llegó</span>`
+                : `<span style="background:#e8f4fd;color:#2980b9;font-size:.7rem;padding:1px 7px;border-radius:8px;font-weight:600">📦 Otra caja</span>`;
+              return `<div style="display:flex;align-items:center;gap:8px;padding:8px 13px;border-top:1px solid #f5e9a0;font-size:.84rem">
+                <code style="color:#888;font-size:.75rem;min-width:80px">${i.producto_codigo}</code>
+                <span style="flex:1">${i.producto_nombre}</span>
+                ${motivoLabel}
+                <span style="color:#888;font-size:.78rem">${i.cantidad_recibida}/${i.cantidad_esperada}</span>
+                <span style="color:#c0392b;font-weight:700">-${i.faltante}</span>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('');
+    } else {
+      alertPanel.style.display='none';
+    }
+  } catch(e) {
+    document.getElementById('dash-alertas-panel').style.display='none';
+  }
+}
+
+function cargoCard(p){
+  const dias = p.dias_restantes != null ? Math.round(p.dias_restantes) : null;
+  let diasBadge = '';
+  if(dias===null) diasBadge='<span class="dias-badge dias-gris">Sin fecha</span>';
+  else if(dias<0)  diasBadge=`<span class="dias-badge dias-rojo">Atrasado ${Math.abs(dias)}d</span>`;
+  else if(dias<=3) diasBadge=`<span class="dias-badge dias-am">En ${dias}d</span>`;
+  else             diasBadge=`<span class="dias-badge dias-verde">En ${dias}d</span>`;
+
+  return `<div class="cargo-card" onclick="verOCDesdeDB(${p.id})">
+    <div class="cargo-head">
+      <div>
+        <div class="cargo-oc">OC ${p.numero}</div>
+        <div class="cargo-prov">${p.proveedor_nombre||'—'}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+        <span class="cargo-badge cb-${p.estado}">${estadoLabel(p.estado)}</span>
+        ${diasBadge}
+      </div>
+    </div>
+    <div class="cargo-info">
+      <span>📦 <strong>${p.total_items||0}</strong> productos</span>
+      <span>📏 <strong>${p.total_unidades_oc||0}</strong> unidades</span>
+      ${p.fecha_estimada_llegada?`<span>📅 <strong>${fmtFecha(p.fecha_estimada_llegada)}</strong></span>`:''}
+      ${p.moneda&&p.total?`<span>💰 <strong>${p.total} ${p.moneda}</strong></span>`:''}
+    </div>
+    ${p.estado==='pendiente'?`<button class="btn bv bsm" onclick="event.stopPropagation();iniciarRecDesdeCard(${p.id})">▶ Iniciar recepción</button>`:''}
+  </div>`;
+}
+
+function sesionCard(s){
+  const unOC  = s.unidades_oc_total||0;
+  const unRec = s.unidades_recibidas||0;
+  const itemsConRec = s.items_con_recepcion||0;  // productos con al menos 1 unidad recibida
+  const itemsOC = s.items_oc_total||0;
+  const pct = unOC>0 ? Math.min(100, Math.round(unRec/unOC*100)) : 0;
+  return `<div class="cargo-card">
+    <div class="cargo-head">
+      <div>
+        <div class="cargo-oc">Sesión #${s.id} — ${s.usuario}</div>
+        <div class="cargo-prov">${s.oc_numero?`OC ${s.oc_numero} · `:''} ${s.proveedor_nombre||''}</div>
+      </div>
+      <span class="cargo-badge cb-en_recepcion">EN CURSO</span>
+    </div>
+    <div class="cargo-info">
+      <span>📦 <strong>${unRec}</strong>/${unOC>0?unOC:'?'} unidades recibidas</span>
+      ${itemsOC>0?`<span>🗂 <strong>${itemsConRec}</strong>/${itemsOC} productos</span>`:''}
+    </div>
+    ${unOC>0?`<div class="prog-wrap"><div class="prog-bar ${pct>=100?'prog-v':pct>=50?'prog-am':'prog-r'}" style="width:${pct}%"></div></div>
+    <div class="prog-label"><span>${pct}% de las unidades recibidas</span></div>`:''}
+    <div style="margin-top:8px">
+      <button class="btn bv bsm" onclick="reanudarSesion(${s.id})">▶ Reanudar</button>
+    </div>
+  </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════
+// ÓRDENES DE COMPRA
+// ══════════════════════════════════════════════════════════════
+async function cargarOCs(){
+  const r = await fetch('/api/oc');
+  ocsData = await r.json();
+  const tbody = document.getElementById('tabla-ocs');
+  if(!ocsData.length){tbody.innerHTML='<tr><td colspan="10" class="empty">Sin OCs</td></tr>';return}
+  tbody.innerHTML = ocsData.map(o=>{
+    const dias = o.fecha_estimada_llegada
+      ? Math.round((new Date(o.fecha_estimada_llegada)-new Date())/(1000*60*60*24))
+      : null;
+    const diasTxt = dias===null?'—':dias<0?`<span style="color:var(--r)">Hace ${Math.abs(dias)}d</span>`
+      :`<span style="color:${dias<=3?'var(--am)':'var(--v)'}">${dias}d</span>`;
+    return `<tr class="clickable" onclick="verOCDesdeDB(${o.id})">
+      <td><strong>${o.id}</strong></td>
+      <td><strong>${o.numero}</strong></td>
+      <td>${o.proveedor_nombre||'—'}</td>
+      <td>${fmtFecha(o.fecha_emision)}</td>
+      <td>${fmtFecha(o.fecha_estimada_llegada)}</td>
+      <td>${diasTxt}</td>
+      <td>${o.total_items||0}</td>
+      <td>${o.total_unidades||0}</td>
+      <td><span class="badge b-${o.estado}">${estadoLabel(o.estado)}</span></td>
+      <td onclick="event.stopPropagation()" style="display:flex;gap:4px;flex-wrap:wrap">
+        <button class="btn bo bsm" onclick="abrirModalOC(${o.id})">✏</button>
+        <button class="btn bv bsm" onclick="iniciarRecDesdeCard(${o.id})">▶</button>
+        <button class="btn br bsm" onclick="eliminarOC(${o.id})">🗑</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function verOCDesdeDB(id){
+  const r = await fetch(`/api/oc/${id}`);
+  const d = await r.json();
+  if(!d) return;
+  const oc = d.oc; ocActiva = d;
+  document.getElementById('oc-det-titulo').querySelector('span').textContent =
+    `OC ${oc.numero} — ${oc.proveedor_nombre||'—'}`;
+
+  const pedTotal = d.items.reduce((s,i)=>s+i.cantidad_pedida,0);
+  const recTotal = d.items.reduce((s,i)=>s+(i.cantidad_recibida_total||0),0);
+  const pct = pedTotal>0 ? Math.round(recTotal/pedTotal*100) : 0;
+  document.getElementById('oc-det-bar').style.width = pct+'%';
+  document.getElementById('oc-det-prog-lbl').innerHTML =
+    `<span>${recTotal} / ${pedTotal} unidades recibidas</span><span>${pct}%</span>`;
+  const nNuevo = d.items.filter(i=>(i.tipo||(stockData.find(s=>s.id===i.producto_id)?.tipo))==='nuevo').length;
+  const nRepo  = d.items.filter(i=>(i.tipo||(stockData.find(s=>s.id===i.producto_id)?.tipo))==='repo').length;
+  const nSinTipo = d.items.length - nNuevo - nRepo;
+  const tipoResumen = d.items.length===0 ? '' :
+    `<span>🏷 <strong style="color:#d63384">${nNuevo} nuevo${nNuevo!==1?'s':''}</strong> · <strong style="color:#0d6efd">${nRepo} repo</strong>${nSinTipo>0?` · <span style="color:#aaa">${nSinTipo} sin clasificar</span>`:''}</span>`;
+  document.getElementById('oc-det-info').innerHTML = `
+    <span>📅 Llegada: <strong>${fmtFecha(oc.fecha_estimada_llegada)||'—'}</strong></span>
+    <span>💰 Total: <strong>${oc.total||0} ${oc.moneda}</strong></span>
+    <span>📋 Estado: <span class="badge b-${oc.estado}">${estadoLabel(oc.estado)}</span></span>
+    ${tipoResumen}
+    ${oc.notas?`<span>📝 ${oc.notas}</span>`:''}
+  `;
+
+  // ── Panel de resumen de discrepancias ──
+  const nCompletos  = d.items.filter(i=>(i.cantidad_recibida_total||0)>0 && (i.cantidad_recibida_total||0)>=i.cantidad_pedida).length;
+  const nExceso     = d.items.filter(i=>(i.cantidad_recibida_total||0)>i.cantidad_pedida).length;
+  const nFaltante   = d.items.filter(i=>(i.cantidad_recibida_total||0)>0 && (i.cantidad_recibida_total||0)<i.cantidad_pedida).length;
+  const nPendiente  = d.items.filter(i=>(i.cantidad_recibida_total||0)===0).length;
+  const _nNuevo2    = d.items.filter(i=>(i.tipo||(stockData.find(s=>s.id===i.producto_id)?.tipo))==='nuevo').length;
+  const _nRepo2     = d.items.filter(i=>(i.tipo||(stockData.find(s=>s.id===i.producto_id)?.tipo))==='repo').length;
+  const nFueraOC    = (d.fuera_oc||[]).length;
+  const haydiscrepancia = nExceso>0 || nFaltante>0 || nFueraOC>0;
+  const todoOK = nPendiente===0 && !haydiscrepancia && d.items.length>0;
+
+  const sumarioEl = document.getElementById('oc-det-sumario');
+  if(recTotal===0 && nFueraOC===0){
+    sumarioEl.style.display='none';
+  } else {
+    sumarioEl.style.display='';
+    let semaforo='';
+    const ocCerrada = oc.estado === 'completada' || oc.estado === 'parcial';
+    if(todoOK) semaforo=`<div style="background:#d4edda;border:1.5px solid #c3e6cb;border-radius:8px;padding:11px 16px;font-size:.87rem;color:#155724;font-weight:700;margin-bottom:12px">✅ Recepción completa sin discrepancias</div>`;
+    else if(haydiscrepancia && ocCerrada) semaforo=`<div style="background:#fff3cd;border:1.5px solid #ffc107;border-radius:8px;padding:11px 16px;font-size:.87rem;color:#856404;font-weight:700;margin-bottom:12px">⚠️ Hay discrepancias en esta recepción — revisá el detalle abajo</div>`;
+
+    sumarioEl.innerHTML = `${semaforo}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:${nFueraOC>0?'14px':'0'}">
+      <div class="kpi" style="padding:11px 14px"><div class="num" style="font-size:1.4rem;color:var(--v)">${nCompletos}</div><div class="lbl">Completos</div></div>
+      <div class="kpi ${nFaltante>0?'r':''}" style="padding:11px 14px"><div class="num" style="font-size:1.4rem;color:${nFaltante>0?'var(--r)':'#aaa'}">${nFaltante}</div><div class="lbl">Con faltante</div></div>
+      <div class="kpi ${nExceso>0?'am':''}" style="padding:11px 14px"><div class="num" style="font-size:1.4rem;color:${nExceso>0?'var(--am)':'#aaa'}">${nExceso}</div><div class="lbl">Con exceso</div></div>
+      <div class="kpi" style="padding:11px 14px"><div class="num" style="font-size:1.4rem;color:#aaa">${nPendiente}</div><div class="lbl">Sin recibir</div></div>
+      ${nFueraOC>0?`<div class="kpi r" style="padding:11px 14px"><div class="num" style="font-size:1.4rem;color:var(--r)">${nFueraOC}</div><div class="lbl">Fuera de OC</div></div>`:''}
+      ${(_nNuevo2+_nRepo2)>0?`<div class="kpi" style="padding:11px 14px;border-left:3px solid #d63384"><div class="num" style="font-size:1.4rem;color:#d63384">${_nNuevo2}</div><div class="lbl">Nuevos</div></div>`:''}
+      ${(_nNuevo2+_nRepo2)>0?`<div class="kpi" style="padding:11px 14px;border-left:3px solid #0d6efd"><div class="num" style="font-size:1.4rem;color:#0d6efd">${_nRepo2}</div><div class="lbl">Reposición</div></div>`:''}
+    </div>
+    ${nFueraOC>0 ? `
+    <div style="background:#fdf2f2;border:1.5px solid #f5c6cb;border-radius:8px;padding:12px 14px;margin-top:4px">
+      <div style="font-weight:700;color:var(--r);margin-bottom:8px;font-size:.86rem">⛔ PRODUCTOS INGRESADOS FUERA DE ESTA OC</div>
+      <table style="box-shadow:none;border-radius:0;margin:0">
+        <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th style="text-align:right">Recibido</th><th>Operario</th><th>Fecha</th></tr></thead>
+        <tbody>
+          ${(d.fuera_oc||[]).map(f=>`<tr>
+            <td><code style="font-size:.73rem">${f.producto_codigo}</code></td>
+            <td><strong>${f.producto_nombre}</strong></td>
+            <td>${f.categoria||'—'}</td>
+            <td style="text-align:right;font-weight:700;color:var(--r)">+${f.cantidad_recibida}</td>
+            <td>${f.usuario||'—'}</td>
+            <td style="font-size:.76rem;color:#888">${f.fecha_confirmacion?new Date(f.fecha_confirmacion).toLocaleString('es-AR'):''}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>` : ''}`;
+  }
+
+  // ── Tabla de ítems ──
+  const tbody = document.getElementById('oc-det-items');
+  if(!d.items.length){tbody.innerHTML='<tr><td colspan="8" class="empty">Sin ítems. Agregá productos a esta OC.</td></tr>';}
+  else tbody.innerHTML = d.items.map(i=>{
+    const rec = i.cantidad_recibida_total||0;
+    const diff = rec - i.cantidad_pedida;
+    let est='', cls='';
+    if(rec===0){est='Pendiente';cls='bwarn';}
+    else if(diff>0){est=`+${diff} exceso`;cls='bwarn';}
+    else if(diff===0){est='✔ Completo';cls='bok';}
+    else{est=`${Math.abs(diff)} faltante${Math.abs(diff)>1?'s':''}`;cls='berr';}
+    const diffTxt = diff===0?'—':diff>0?`<span style="color:var(--am);font-weight:700">+${diff}</span>`:`<span style="color:var(--r);font-weight:700">${diff}</span>`;
+    const tipoVal = i.tipo ?? (stockData.find(s=>s.id===i.producto_id)?.tipo);
+    const tipoBadge = !tipoVal ? '' : tipoVal==='nuevo'
+      ? `<span style="background:#d63384;color:#fff;font-size:.65rem;padding:1px 6px;border-radius:8px;font-weight:700;margin-left:4px">NUEVO</span>`
+      : `<span style="background:#0d6efd;color:#fff;font-size:.65rem;padding:1px 6px;border-radius:8px;font-weight:700;margin-left:4px">REPO</span>`;
+    return `<tr style="${diff<0?'background:#fff8f8':diff>0?'background:#fffdf0':''}">
+      <td><code>${i.producto_codigo}</code></td>
+      <td>${i.producto_nombre}${tipoBadge}</td>
+      <td>${i.categoria||'—'}</td>
+      <td><strong>${i.cantidad_pedida}</strong></td>
+      <td>${rec}</td>
+      <td>${diffTxt}</td>
+      <td><span class="badge ${cls}">${est}</span></td>
+      <td><button class="btn br bsm" onclick="eliminarItemOC(${oc.id},${i.producto_id})">🗑</button></td>
+    </tr>`;
+  }).join('');
+
+  // Estado de clasificación NUEVO/REPO
+  const totalItems = d.items.length;
+  const clasificados = d.items.filter(i => i.tipo).length;
+  const estadoEl = document.getElementById('oc-tipo-estado');
+  if(totalItems > 0){
+    if(clasificados === totalItems)
+      estadoEl.innerHTML = `<span style="color:#27ae60;font-weight:600">✔ ${clasificados}/${totalItems} clasificados</span>`;
+    else if(clasificados > 0)
+      estadoEl.innerHTML = `<span style="color:#e67e22;font-weight:600">${clasificados}/${totalItems} clasificados</span>`;
+    else
+      estadoEl.innerHTML = `<span style="color:#aaa">Sin clasificar</span>`;
+  }
+
+  // Actualizar contadores de filtro
+  const _cTodos = d.items.length;
+  const _cNuevo = d.items.filter(i=>(i.tipo||(stockData.find(s=>s.id===i.producto_id)?.tipo))==='nuevo').length;
+  const _cRepo  = d.items.filter(i=>(i.tipo||(stockData.find(s=>s.id===i.producto_id)?.tipo))==='repo').length;
+  const _cSin   = _cTodos - _cNuevo - _cRepo;
+  document.getElementById('oc-fil-cnt-todos').textContent = `(${_cTodos})`;
+  document.getElementById('oc-fil-cnt-nuevo').textContent = `(${_cNuevo})`;
+  document.getElementById('oc-fil-cnt-repo').textContent  = `(${_cRepo})`;
+  document.getElementById('oc-fil-cnt-sin').textContent   = `(${_cSin})`;
+  filtrarOCTipo('todos');  // reset filtro al cargar nueva OC
+
+  document.getElementById('oc-detalle').style.display='block';
+  document.getElementById('oc-detalle').scrollIntoView({behavior:'smooth'});
+
+  document.querySelector('#oc-det-titulo .btn.bv').onclick = ()=>iniciarRecDesdeCard(oc.id);
+  document.querySelector('#oc-det-titulo .btn.bo').onclick = ()=>abrirModalItemOC(oc.id);
+}
+
+let _ocFilActivo = 'todos';
+function filtrarOCTipo(fil){
+  _ocFilActivo = fil;
+  document.querySelectorAll('.oc-tipo-fil').forEach(b=>{
+    const activo = b.dataset.fil===fil;
+    b.style.fontWeight = activo ? '700' : '400';
+    b.style.boxShadow  = activo ? '0 0 0 2px #1a3c2e' : 'none';
+  });
+  document.querySelectorAll('#oc-det-items tr').forEach(tr=>{
+    if(fil==='todos'){ tr.style.display=''; return; }
+    const badge = tr.querySelector('td:nth-child(2) span');
+    const txt = badge ? badge.textContent.trim().toLowerCase() : '';
+    if(fil==='nuevo') tr.style.display = txt==='nuevo' ? '' : 'none';
+    else if(fil==='repo') tr.style.display = txt==='repo' ? '' : 'none';
+    else tr.style.display = (!badge||(!txt)) ? '' : 'none';  // sin clasificar
+  });
+}
+
+let _ocCatalogoFile = null;  // archivo catálogo marca pendiente de procesar
+
+function abrirModalOC(id){
+  document.getElementById('edit-oc-id').value = id||'';
+  _ocCatalogoFile = null;
+  const archivosWrap = document.getElementById('oc-archivos-wrap');
+  if(id){
+    const o = ocsData.find(x=>x.id===id);
+    document.getElementById('mo-oc-tit').textContent='Editar OC';
+    document.getElementById('oc-numero').value=o.numero;
+    document.getElementById('oc-prov').value=o.proveedor_id||'';
+    document.getElementById('oc-emision').value=o.fecha_emision||'';
+    document.getElementById('oc-llegada').value=o.fecha_estimada_llegada||'';
+    document.getElementById('oc-moneda').value=o.moneda||'USD';
+    document.getElementById('oc-total').value=o.total||'';
+    document.getElementById('oc-notas').value=o.notas||'';
+    archivosWrap.style.display='none';
+  } else {
+    document.getElementById('mo-oc-tit').textContent='Nueva OC';
+    ['oc-numero','oc-emision','oc-llegada','oc-total','oc-notas'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('oc-moneda').value='USD';
+    document.getElementById('oc-prov').value='';
+    document.getElementById('oc-xls-label').textContent='Hacé clic o arrastrá el XLS exportado de Flexxus — se autocompletan los datos';
+    document.getElementById('oc-catalogo-label').textContent='Subí aquí el listado de productos de la marca existente — servirá para identificar productos nuevos de ya existentes (reposición). Se puede cargar después.';
+    document.getElementById('oc-xls-input').value='';
+    document.getElementById('oc-catalogo-input').value='';
+    document.getElementById('oc-xls-preview').style.display='none';
+    archivosWrap.style.display='';
+  }
+  abrirMo('mo-oc');
+}
+
+function onOCXlsDrop(e){ const f=e.dataTransfer.files[0]; if(f){const dt=new DataTransfer();dt.items.add(f);document.getElementById('oc-xls-input').files=dt.files;onNuevaOCXls(document.getElementById('oc-xls-input'));} }
+function onCatalogoXlsDrop(e){ const f=e.dataTransfer.files[0]; if(f){const dt=new DataTransfer();dt.items.add(f);document.getElementById('oc-catalogo-input').files=dt.files;onCatalogoSeleccionado(document.getElementById('oc-catalogo-input'));} }
+
+async function onNuevaOCXls(input){
+  const file = input.files[0]; if(!file) return;
+  const lbl = document.getElementById('oc-xls-label');
+  const prev = document.getElementById('oc-xls-preview');
+  lbl.textContent = '⏳ Leyendo archivo...';
+
+  const fd = new FormData(); fd.append('archivo', file);
+  try {
+    const r = await fetch('/api/oc/previsualizar_xls', {method:'POST', body:fd});
+    const d = await r.json();
+    if(!d.ok){ lbl.textContent='⚠ No se pudo leer el archivo. Completá los datos manualmente.'; return; }
+
+    // Autocompletar campos
+    if(d.numero_oc)  document.getElementById('oc-numero').value = d.numero_oc;
+    if(d.proveedor){
+      // Buscar proveedor por nombre
+      const opts = document.getElementById('oc-prov').options;
+      for(let o of opts){ if(o.text.toLowerCase().includes(d.proveedor.toLowerCase())){ document.getElementById('oc-prov').value=o.value; break; } }
+    }
+    if(d.fecha_emision) document.getElementById('oc-emision').value = d.fecha_emision;
+    if(d.moneda)        document.getElementById('oc-moneda').value  = d.moneda;
+    if(d.total)         document.getElementById('oc-total').value   = d.total;
+
+    lbl.innerHTML = `✔ <strong>${file.name}</strong>`;
+    prev.style.display='block';
+    prev.innerHTML = `📋 OC <strong>${d.numero_oc||'—'}</strong> · Proveedor: <strong>${d.proveedor||'—'}</strong> · <strong>${d.total_productos}</strong> productos detectados`;
+    prev._ocPreviewData = { codigos: d.codigos || [] };
+    document.getElementById('btn-guardar-oc').dataset.xlsFile = '1';
+    // Si ya hay catálogo cargado, recalcular preview
+    if(_ocCatalogoFile) onCatalogoSeleccionado(document.getElementById('oc-catalogo-input'));
+  } catch(e){ lbl.textContent='Error leyendo archivo. Completá manualmente.'; }
+}
+
+async function onCatalogoSeleccionado(input){
+  const file = input.files[0]; if(!file) return;
+  _ocCatalogoFile = file;
+  const lbl = document.getElementById('oc-catalogo-label');
+  lbl.innerHTML = `⏳ Leyendo <strong>${file.name}</strong>...`;
+
+  try {
+    const fd = new FormData(); fd.append('archivo', file);
+    const r = await fetch('/api/productos/leer-codigos', {method:'POST', body:fd});
+    const d = await r.json();
+    if(!d.ok){ lbl.innerHTML = `✔ <strong>${file.name}</strong> — se ejecutará el cruce al guardar`; return; }
+
+    // Si hay preview de productos de la OC, calcular NUEVO/REPO estimado
+    const prevEl = document.getElementById('oc-xls-preview');
+    const prevData = prevEl?._ocPreviewData;
+    if(prevData && prevData.codigos && prevData.codigos.length){
+      const codsArchivo = new Set(d.codigos.map(c=>c.trim().toUpperCase()));
+      const repo  = prevData.codigos.filter(c=>codsArchivo.has(c.trim().toUpperCase())).length;
+      const nuevo = prevData.codigos.length - repo;
+      lbl.innerHTML = `✔ <strong>${file.name}</strong> — ${d.total} códigos en catálogo · estimado: <span style="color:#d63384;font-weight:700">${nuevo} NUEVO</span> · <span style="color:#0d6efd;font-weight:700">${repo} REPO</span>`;
+    } else {
+      lbl.innerHTML = `✔ <strong>${file.name}</strong> — ${d.total} códigos cargados · el cruce se ejecutará al guardar`;
+    }
+  } catch(e){
+    lbl.innerHTML = `✔ <strong>${file.name}</strong> — se ejecutará el cruce al guardar`;
+  }
+}
+
+async function guardarOC(){
+  const id = document.getElementById('edit-oc-id').value;
+  const numero = document.getElementById('oc-numero').value.trim();
+  if(!numero){showToast('El N° de OC es obligatorio','err');return}
+
+  const xlsFile = document.getElementById('oc-xls-input').files[0];
+  const btn = document.getElementById('btn-guardar-oc');
+  btn.disabled=true; btn.textContent='⏳ Guardando...';
+
+  try {
+    // 1. Siempre crear/editar la OC con los datos del formulario
+    const body={
+      numero,
+      proveedor_id: document.getElementById('oc-prov').value||null,
+      fecha_emision: document.getElementById('oc-emision').value,
+      fecha_estimada_llegada: document.getElementById('oc-llegada').value,
+      moneda: document.getElementById('oc-moneda').value,
+      total: parseFloat(document.getElementById('oc-total').value)||0,
+      estado: 'pendiente',
+      notas: document.getElementById('oc-notas').value.trim()
+    };
+    const url = id ? `/api/oc/${id}` : '/api/oc';
+    const method = id ? 'PUT' : 'POST';
+    const r = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    const data = await r.json();
+    if(!data.ok && !data.id){ showToast(data.error||'Error al guardar la OC','err'); return; }
+    const ocId = data.id || id;
+
+    // 2. Si hay XLS, intentar importar productos (no bloquea si falla)
+    if(!id && xlsFile && ocId){
+      btn.textContent='⏳ Importando productos...';
+      try {
+        const fd = new FormData();
+        fd.append('archivo', xlsFile);
+        fd.append('numero_oc', numero);
+        fd.append('proveedor_id', document.getElementById('oc-prov').value||'');
+        fd.append('fecha_estimada_llegada', document.getElementById('oc-llegada').value);
+        fd.append('moneda', document.getElementById('oc-moneda').value);
+        fd.append('notas', document.getElementById('oc-notas').value.trim());
+        const rx = await fetch('/api/oc/importar_xls', {method:'POST', body:fd});
+        const dx = await rx.json();
+        if(dx.ok){
+          // Reemplazar la OC vacía con la importada (tiene los productos)
+          await fetch(`/api/oc/${ocId}`, {method:'DELETE'});
+          showToast(`OC guardada — ${dx.total_productos} productos importados`);
+          if(_ocCatalogoFile && dx.oc_id) await _ejecutarCruceConOC(dx.oc_id, _ocCatalogoFile);
+        } else {
+          showToast(`OC guardada sin productos (${dx.error||'error leyendo XLS'})`, 'w');
+          if(_ocCatalogoFile) await _ejecutarCruceConOC(ocId, _ocCatalogoFile);
+        }
+      } catch(e){ showToast('OC guardada, no se pudieron importar productos', 'w'); }
+    } else {
+      showToast('OC guardada');
+      if(!id && _ocCatalogoFile && ocId) await _ejecutarCruceConOC(ocId, _ocCatalogoFile);
+    }
+
+    cerrarMo('mo-oc'); cargarOCs(); cargarOCsSelect();
+  } finally {
+    btn.disabled=false; btn.textContent='Guardar';
+  }
+}
+
+async function _ejecutarCruceConOC(ocId, catalogoFile){
+  try {
+    const fd = new FormData(); fd.append('archivo', catalogoFile);
+    const rLista = await fetch('/api/productos/leer-codigos', {method:'POST', body:fd});
+    const dLista = await rLista.json();
+    if(!dLista.ok){ showToast('OC guardada, pero no se pudo leer el catálogo','w'); return; }
+    const rOC = await fetch(`/api/oc/${ocId}`);
+    const dOC = await rOC.json();
+    if(!dOC?.items?.length) return;
+    const codsArchivo = new Set(dLista.codigos.map(c=>c.trim().toUpperCase()));
+    const tipos = {};
+    dOC.items.forEach(i=>{ tipos[i.producto_id] = codsArchivo.has(i.producto_codigo.trim().toUpperCase()) ? 'repo' : 'nuevo'; });
+    await fetch('/api/productos/clasificar-lote', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({tipos})});
+    const nuevo = Object.values(tipos).filter(t=>t==='nuevo').length;
+    const repo  = Object.values(tipos).filter(t=>t==='repo').length;
+    showToast(`Cruce listo — ${repo} REPO · ${nuevo} NUEVO`);
+    ocDetalleCache={};
+  } catch(e){ showToast('OC guardada, cruce pendiente','w'); }
+}
+
+async function eliminarOC(id){
+  if(!confirm('¿Eliminar esta OC y todos sus ítems?'))return;
+  await fetch(`/api/oc/${id}`,{method:'DELETE'});
+  cargarOCs();document.getElementById('oc-detalle').style.display='none';showToast('OC eliminada');
+}
+
+let ocItemTarget=null;
+function abrirModalItemOC(ocId){
+  ocItemTarget=ocId||ocActiva?.oc?.id;
+  if(!ocItemTarget){showToast('Seleccioná una OC primero','err');return}
+  document.getElementById('oc-item-buscar').value='';
+  document.getElementById('oc-item-prod-id').value='';
+  document.getElementById('oc-item-prod-sel').style.display='none';
+  document.getElementById('oc-item-qty').value='';
+  document.getElementById('oc-item-precio').value='';
+  document.getElementById('suger-oc').style.display='none';
+  abrirMo('mo-oc-item');
+}
+
+let ocSearchTimer=null;
+function buscarParaOC(){
+  const q=document.getElementById('oc-item-buscar').value.trim();
+  clearTimeout(ocSearchTimer);
+  if(!q){document.getElementById('suger-oc').style.display='none';return}
+  ocSearchTimer=setTimeout(async()=>{
+    const r=await fetch(`/api/productos/buscar?q=${encodeURIComponent(q)}`);
+    const lista=await r.json();
+    const div=document.getElementById('suger-oc');
+    if(!lista.length){div.style.display='none';return}
+    div.style.display='block';
+    div.innerHTML=lista.map(p=>`
+      <div class="suger-item" onclick="selOCProd(${p.id},'${p.codigo}','${p.nombre.replace(/'/g,"\\'")}')">
+        <code style="font-size:.75rem;color:#888">${p.codigo}</code>
+        <div style="font-weight:600">${p.nombre}</div>
+      </div>`).join('');
+  },220);
+}
+
+function selOCProd(id,cod,nom){
+  document.getElementById('oc-item-prod-id').value=id;
+  document.getElementById('oc-item-buscar').value=cod+' — '+nom;
+  document.getElementById('suger-oc').style.display='none';
+  document.getElementById('oc-item-prod-sel').textContent=nom;
+  document.getElementById('oc-item-prod-sel').style.display='block';
+}
+
+async function guardarItemOC(){
+  const prodId=document.getElementById('oc-item-prod-id').value;
+  const qty=parseInt(document.getElementById('oc-item-qty').value);
+  if(!prodId||!qty||qty<=0){showToast('Seleccioná producto y cantidad','err');return}
+  await fetch(`/api/oc/${ocItemTarget}/items`,{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({producto_id:prodId,cantidad_pedida:qty,precio_unitario:parseFloat(document.getElementById('oc-item-precio').value)||0})
+  });
+  cerrarMo('mo-oc-item');
+  showToast('Ítem agregado a la OC');
+  if(ocActiva) verOCDesdeDB(ocItemTarget);
+}
+
+async function eliminarItemOC(ocId,prodId){
+  if(!confirm('¿Quitar este ítem de la OC?'))return;
+  await fetch(`/api/oc/${ocId}/items/${prodId}`,{method:'DELETE'});
+  verOCDesdeDB(ocId);showToast('Ítem eliminado');
+}
+
+// ══════════════════════════════════════════════════════════════
+// RECEPCIÓN
+// ══════════════════════════════════════════════════════════════
+async function cargarOCsSelect(){
+  const r=await fetch('/api/oc');
+  const ocs=await r.json();
+  const pendientes=ocs.filter(o=>['pendiente','en_recepcion'].includes(o.estado));
+  const sel=document.getElementById('rec-oc');
+  const val=sel.value;
+  sel.innerHTML='<option value="">— Sin OC (ingreso libre) —</option>'+
+    pendientes.map(o=>`<option value="${o.id}">OC ${o.numero} — ${o.proveedor_nombre||'—'} (${o.total_items||0} ítems)</option>`).join('');
+  sel.value=val;
+}
+
+document.getElementById('rec-oc').addEventListener('change', async function(){
+  const id=this.value;
+  const prev=document.getElementById('rec-oc-preview');
+  if(!id){prev.style.display='none';return}
+  const r=await fetch(`/api/oc/${id}`);
+  const d=await r.json();
+  const o=d.oc;
+  prev.style.display='block';
+  prev.innerHTML=`<strong>OC ${o.numero}</strong> · ${o.proveedor_nombre||'—'} · <strong>${d.items.length}</strong> productos · <strong>${d.items.reduce((s,i)=>s+i.cantidad_pedida,0)}</strong> unidades esperadas · Llegada: <strong>${fmtFecha(o.fecha_estimada_llegada)||'—'}</strong>`;
+  // Autocompletar proveedor
+  if(o.proveedor_id) document.getElementById('rec-proveedor').value=o.proveedor_id;
+});
+
+async function iniciarSesion(){
+  const usuario=document.getElementById('rec-usuario').value.trim()||getUser();
+  if(!usuario){showToast('Ingresá tu nombre','err');document.getElementById('rec-usuario').focus();return}
+
+  // Si hay sesión pausada, verificar conflicto
+  const wrap = document.getElementById('sesion-pausada-wrap');
+  if(wrap && wrap.style.display!=='none' && wrap.dataset.sesId){
+    const pausadaOcId = wrap.dataset.ocId ? parseInt(wrap.dataset.ocId) : null;
+    const nuevaOcId = document.getElementById('rec-oc').value ? parseInt(document.getElementById('rec-oc').value) : null;
+    if(pausadaOcId && nuevaOcId && pausadaOcId===nuevaOcId){
+      // Misma OC → retomar directamente
+      showToast('Ya hay una sesión pausada para esta OC. Retomando...');
+      await retomarSesionPausada(); return;
+    }
+    if(!confirm(`Hay una sesión pausada en curso (Sesión #${wrap.dataset.sesId}).\n\n¿Querés iniciar una sesión NUEVA de todas formas?\nLa sesión pausada quedará guardada y podrás retomar después.`)) return;
+  }
+
+  const btn=document.querySelector('#recep-inicio .btn.bv');
+  if(btn){btn.disabled=true;btn.textContent='Iniciando...';}
+  try{
+    const body={
+      usuario,
+      oc_id:document.getElementById('rec-oc').value||null,
+      proveedor_id:document.getElementById('rec-proveedor').value||null,
+      numero_remito:document.getElementById('rec-remito').value.trim(),
+      notas:document.getElementById('rec-notas').value.trim()
+    };
+    const r=await fetch('/api/sesiones',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.status===401){window.location.href='/login';return}
+    const data=await r.json();
+    if(!data.id){showToast(data.error||'Error al crear sesión','err');return}
+    await _activarSesion(data.id, body.oc_id);
+  }catch(e){
+    showToast('Error de conexión: '+e.message,'err');
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent='✅ Iniciar sesión de recepción';}
+  }
+}
+
+async function iniciarRecDesdeCard(ocId){
+  const usuario=getUser();
+  if(!usuario){showToast('Ingresá tu nombre en la parte superior primero','err');return}
+  const r=await fetch('/api/oc/'+ocId);
+  const d=await r.json();
+  const body={usuario,oc_id:ocId,proveedor_id:d.oc.proveedor_id,numero_remito:'',notas:''};
+  const res=await fetch('/api/sesiones',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data=await res.json();
+  // Ir a la pestaña recepción
+  document.querySelectorAll('.tb').forEach(b=>{if(b.textContent.includes('Recepción')){b.click();}});
+  await _activarSesion(data.id, ocId);
+}
+
+function iniciarRecepcionDesdeOC(){
+  if(ocActiva) iniciarRecDesdeCard(ocActiva.oc.id);
+}
+
+async function reanudarSesion(sid){
+  document.querySelectorAll('.tb').forEach(b=>{if(b.textContent.includes('Recepción'))b.click()});
+  const r=await fetch(`/api/sesiones/${sid}`);
+  const d=await r.json();
+  await _activarSesion(sid, d.sesion.oc_id);
+}
+
+async function _activarSesion(sesId, ocId){
+  // Cargar datos de la sesión
+  const r=await fetch(`/api/sesiones/${sesId}`);
+  const d=await r.json();
+  const ses=d.sesion;
+
+  // Cargar ítems de la OC si existe
+  ocItemsSesion={};
+  if(ocId){
+    const ro=await fetch(`/api/oc/${ocId}`);
+    const do_=await ro.json();
+    do_.items.forEach(i=>{ocItemsSesion[i.producto_id]={pedido:i.cantidad_pedida,nombre:i.producto_nombre,codigo:i.producto_codigo,stock_actual:i.stock_actual??0};});
+  }
+
+  // Reconstruir itemsSesion desde la sesión guardada
+  itemsSesion={};
+  d.items.forEach(i=>{
+    itemsSesion[i.producto_id]={
+      nombre:i.producto_nombre,codigo:i.producto_codigo,
+      qty:i.cantidad_recibida,esperado:i.cantidad_esperada
+    };
+  });
+
+  sesionActiva={id:sesId,...ses, oc_id:ocId};
+
+  // Actualizar UI
+  let provNom=ses.proveedor_nombre||'—';
+  document.getElementById('ses-header').innerHTML=`
+    <strong>Sesión #${sesId}</strong> · ${ses.usuario}
+    ${ses.oc_numero?`· <strong>OC ${ses.oc_numero}</strong>`:''}
+    ${provNom!=='—'?`· ${provNom}`:''}
+    ${ses.numero_remito?`· Remito: <strong>${ses.numero_remito}</strong>`:''}
+  `;
+
+  // Progreso OC
+  const tieneOC=ocId&&Object.keys(ocItemsSesion).length>0;
+  document.getElementById('oc-progreso-wrap').style.display=tieneOC?'block':'none';
+
+  document.getElementById('recep-inicio').style.display='none';
+  document.getElementById('recep-activa').style.display='block';
+  renderItemsSesion();
+  setTimeout(()=>document.getElementById('scanner').focus(),80);
+  showToast('Sesión activa. Empezá a escanear.');
+}
+
+// ── Cámara en tiempo real (BarcodeDetector nativo de Chrome) ─────────────────
+let camStream=null, camRaf=null, camDetector=null, camCooldown=false;
+
+async function abrirCamara(){
+  const overlay=document.getElementById('cam-overlay');
+  const video=document.getElementById('cam-video');
+  const msg=document.getElementById('cam-msg');
+
+  if(!window.BarcodeDetector){
+    showToast('Tu versión de Chrome no soporta BarcodeDetector. Actualizá Chrome.','err');
+    return;
+  }
+  if(!navigator.mediaDevices?.getUserMedia){
+    showToast('No se pudo acceder a la cámara','err'); return;
+  }
+
+  try{
+    const formats=await BarcodeDetector.getSupportedFormats();
+    camDetector=new BarcodeDetector({formats});
+  }catch(e){ showToast('Error iniciando detector','err'); return; }
+
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:'environment', width:{ideal:1280}, height:{ideal:720}}
+    });
+  }catch(e){ showToast('No se pudo acceder a la cámara: '+e.message,'err'); return; }
+
+  video.srcObject=camStream;
+  overlay.style.display='flex';
+  msg.textContent='Apuntá al código de barras...';
+  camCooldown=false;
+  camRaf=requestAnimationFrame(camScanFrame);
+}
+
+async function camScanFrame(){
+  const video=document.getElementById('cam-video');
+  if(!camDetector||video.readyState<2){camRaf=requestAnimationFrame(camScanFrame);return;}
+  if(camCooldown){camRaf=requestAnimationFrame(camScanFrame);return;}
+  try{
+    const results=await camDetector.detect(video);
+    if(results.length){
+      camCooldown=true;
+      const code=results[0].rawValue;
+      cerrarCamara();
+      document.getElementById('scanner').value=code;
+      buscarCodigo(code);
+      showToast('✅ '+code);
+      return;
+    }
+  }catch(e){}
+  camRaf=requestAnimationFrame(camScanFrame);
+}
+
+function cerrarCamara(){
+  document.getElementById('cam-overlay').style.display='none';
+  if(camRaf){cancelAnimationFrame(camRaf);camRaf=null;}
+  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}
+  camDetector=null; camCooldown=false;
+}
+
+// ── Scanner ───────────────────────────────────────────────────────────────────
+let scanTimer=null;
+function onScan(){
+  const v=document.getElementById('scanner').value.trim();
+  clearTimeout(scanTimer);
+  if(!v){ocultarSuger();limpiarProd();return}
+  if(/^\d{8,}$/.test(v)){scanTimer=setTimeout(()=>buscarCodigo(v),280);return}
+  scanTimer=setTimeout(()=>buscarSuger(v),250);
+}
+function onScanKey(e){
+  if(e.key==='Enter'){e.preventDefault();const v=document.getElementById('scanner').value.trim();if(v)buscarCodigo(v);}
+  if(e.key==='Escape'){limpiarProd();ocultarSuger();}
+}
+async function buscarCodigo(cod){
+  // Limpiar asteriscos de inicio/fin (CODE-39) y espacios
+  cod = cod.replace(/^\*|\*$/g,'').trim();
+  if(!cod) return;
+  document.getElementById('scanner').value = cod;
+  ocultarSuger();
+  const r=await fetch(`/api/productos/codigo/${encodeURIComponent(cod)}`);
+  if(r.status===404){
+    // Intenta búsqueda por nombre antes de mostrar error
+    const r2=await fetch(`/api/productos/buscar?q=${encodeURIComponent(cod)}`);
+    const lista=await r2.json();
+    if(lista.length){ buscarSuger(cod); return; }
+    showToast(`Código "${cod}" no encontrado en el sistema`,'err');
+    return;
+  }
+  const p=await r.json();
+  if(p) selProd(p);
+}
+async function buscarSuger(q){
+  const r=await fetch(`/api/productos/buscar?q=${encodeURIComponent(q)}`);
+  const lista=await r.json();
+  const div=document.getElementById('suger');
+  if(!lista.length){div.style.display='none';return}
+  div.style.display='block';
+  div.innerHTML=lista.map(p=>`
+    <div class="suger-item" onclick="selProdById(${p.id})">
+      <code style="font-size:.75rem;color:#888">${p.codigo}</code>
+      <div style="font-weight:600">${p.nombre}</div>
+      <div style="font-size:.74rem;color:#aaa">${p.categoria||''}</div>
+    </div>`).join('');
+}
+function ocultarSuger(){document.getElementById('suger').style.display='none'}
+async function selProdById(id){
+  ocultarSuger();
+  const p=stockData.find(x=>x.id===id)||{id};
+  if(p.nombre){selProd(p);return}
+  const r=await fetch(`/api/productos/buscar?q=${id}`);
+  const lista=await r.json();
+  const found=lista.find(x=>x.id===id);
+  if(found)selProd(found);
+}
+
+function selProd(prod){
+  prodSel=prod;
+  const st=stockData.find(p=>p.id===prod.id||p.codigo===prod.codigo);
+  const stAct=st?st.stock_actual:'?';
+  const unidad=prod.unidad||st?.unidad||'';
+  const ocExp=ocItemsSesion[prod.id];
+  const yaRec=itemsSesion[prod.id];
+
+  document.getElementById('scanner').value=prod.codigo;
+  document.getElementById('pf-code').textContent=prod.codigo;
+  document.getElementById('pf-name').textContent=prod.nombre;
+  document.getElementById('pf-cat').textContent=prod.categoria||'';
+
+  const expEl=document.getElementById('pf-oc-esperado');
+  if(ocExp){expEl.textContent=`OC: ${ocExp.pedido} ${unidad}`;expEl.style.display='';}
+  else{expEl.style.display='none';}
+
+  const recEl=document.getElementById('pf-ya-recibido');
+  if(yaRec && yaRec.qty > 0){recEl.textContent=`Ya pickeado: ${yaRec.qty}`;recEl.style.display='';}
+  else{recEl.style.display='none';}
+
+  // Alerta producto fuera de OC
+  const fueraAlert=document.getElementById('fuera-oc-alert');
+  const esFueraOC = sesionActiva?.oc_id && !ocExp;
+  fueraAlert.style.display = esFueraOC ? '' : 'none';
+  if(esFueraOC) document.getElementById('fuera-oc-nombre').textContent = prod.nombre;
+
+  document.getElementById('prod-found').classList.add('visible');
+  document.getElementById('dup-alert').classList.toggle('visible', !!(yaRec && yaRec.qty > 0));
+  document.getElementById('qty-wrap').style.display='block';
+  document.getElementById('rec-qty').value='';
+  document.getElementById('rec-qty2').value='';
+  document.getElementById('qty-doble').classList.remove('visible');
+  document.getElementById('qty-fb').textContent='';
+  document.getElementById('btn-agregar').style.display='none';
+  document.getElementById('confirm-box').classList.remove('visible');
+  setTimeout(()=>document.getElementById('rec-qty').focus(),40);
+}
+
+function limpiarProd(){
+  prodSel=null;
+  document.getElementById('prod-found').classList.remove('visible');
+  document.getElementById('dup-alert').classList.remove('visible');
+  document.getElementById('fuera-oc-alert').style.display='none';
+  document.getElementById('qty-wrap').style.display='none';
+  document.getElementById('confirm-box').classList.remove('visible');
+  document.getElementById('scanner').value='';
+}
+
+function onQty(){
+  const q=parseInt(document.getElementById('rec-qty').value);
+  document.getElementById('btn-agregar').style.display=(q>0)?'block':'none';
+  document.getElementById('confirm-box').classList.remove('visible');
+}
+
+function onQty2(){
+  const q1=parseInt(document.getElementById('rec-qty').value);
+  const q2=parseInt(document.getElementById('rec-qty2').value);
+  const i2=document.getElementById('rec-qty2');
+  const fb=document.getElementById('qty-fb');
+  const btn=document.getElementById('btn-agregar');
+  if(!q2){btn.style.display='none';return}
+  if(q1===q2){
+    i2.className='qty-ok';
+    fb.innerHTML='<span style="color:var(--v)">✔ Las cantidades coinciden</span>';
+    btn.style.display='block';
+  }else{
+    i2.className='qty-mism';
+    fb.innerHTML=`<span style="color:var(--r)">✘ No coinciden (${q1} ≠ ${q2}). Revisá.</span>`;
+    btn.style.display='none';
+  }
+  document.getElementById('confirm-box').classList.remove('visible');
+}
+
+function mostrarConfirm(){
+  if(!prodSel)return;
+  const q=parseInt(document.getElementById('rec-qty').value);
+  if(!q||q<=0){showToast('Ingresá una cantidad válida','err');return}
+  const yaRec=itemsSesion[prodSel.id];
+  const ocExp=ocItemsSesion[prodSel.id];
+  let detalle=`Código: <strong>${prodSel.codigo}</strong> &nbsp;|&nbsp; Ingresando: <strong style="color:var(--v);font-size:1.05rem">${q}</strong>`;
+  if(yaRec) detalle+=` &nbsp;|&nbsp; Total sesión: <strong>${yaRec.qty+q}</strong>`;
+  if(ocExp) {
+    const totRec=(yaRec?yaRec.qty:0)+q;
+    const diff=totRec-ocExp.pedido;
+    if(diff>0) detalle+=` &nbsp;|&nbsp; <span style="color:var(--am)">⚠️ EXCESO +${diff} vs OC</span>`;
+    else if(diff<0) detalle+=` &nbsp;|&nbsp; <span style="color:#888">Aún faltan ${Math.abs(diff)}</span>`;
+    else detalle+=` &nbsp;|&nbsp; <span style="color:var(--v)">✔ Completa el pedido</span>`;
+  }
+  if(sesionActiva?.numero_remito) detalle+=` &nbsp;|&nbsp; Remito: <strong>${sesionActiva.numero_remito}</strong>`;
+  document.getElementById('conf-prod').textContent=prodSel.nombre;
+  document.getElementById('conf-det').innerHTML=detalle;
+  document.getElementById('confirm-box').classList.add('visible');
+  document.getElementById('btn-agregar').style.display='none';
+  setTimeout(()=>document.getElementById('btn-ok').focus(),40);
+}
+
+function cancelConfirm(){
+  document.getElementById('confirm-box').classList.remove('visible');
+  document.getElementById('btn-agregar').style.display='block';
+}
+
+async function confirmarItem(){
+  if(!prodSel||!sesionActiva)return;
+  const q=parseInt(document.getElementById('rec-qty').value);
+  if(!q||q<=0){showToast('Cantidad inválida','err');return}
+  const body={
+    producto_id:prodSel.id,cantidad:q,
+    lote:'',
+    usuario:getUser(),cantidad_esperada:ocItemsSesion[prodSel.id]?.pedido||0
+  };
+  const r=await fetch(`/api/sesiones/${sesionActiva.id}/item`,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  });
+  const data=await r.json();
+  if(!data.ok){showToast(data.error||'Error al registrar','err');return}
+  if(!itemsSesion[prodSel.id]) itemsSesion[prodSel.id]={nombre:prodSel.nombre,codigo:prodSel.codigo,qty:0,esperado:ocItemsSesion[prodSel.id]?.pedido||0};
+  itemsSesion[prodSel.id].qty+=q;
+  data.duplicado?showToast(`⚠️ Acumulado. Total: ${itemsSesion[prodSel.id].qty}`,'w'):showToast(`✔ ${prodSel.nombre} × ${q}`);
+  renderItemsSesion();
+  limpiarProd();
+  document.getElementById('scanner').focus();
+}
+
+async function recargarItemsSesion(){
+  if(!sesionActiva)return;
+  const r=await fetch(`/api/sesiones/${sesionActiva.id}`);
+  const d=await r.json();
+  itemsSesion={};
+  d.items.forEach(i=>{itemsSesion[i.producto_id]={nombre:i.producto_nombre,codigo:i.producto_codigo,qty:i.cantidad_recibida,esperado:i.cantidad_esperada};});
+  renderItemsSesion();
+}
+
+function renderItemsSesion(){
+  const items=Object.values(itemsSesion);
+  const totItems=items.length;
+  const totQty=items.reduce((s,i)=>s+i.qty,0);
+  document.getElementById('ses-cnt').textContent=`${totItems} producto${totItems!==1?'s':''} · ${totQty} unidades`;
+
+  const ocTotalItems=Object.keys(ocItemsSesion).length;
+  const ocTotalQty=Object.values(ocItemsSesion).reduce((s,i)=>s+i.pedido,0);
+  if(ocTotalItems>0){
+    const itemsPickeados=items.filter(i=>i.qty>0).length;
+    const pct=ocTotalQty>0?Math.min(100,Math.round(totQty/ocTotalQty*100)):0;
+    document.getElementById('oc-prog-bar').style.width=pct+'%';
+    document.getElementById('oc-prog-pct').textContent=pct+'%';
+    document.getElementById('oc-prog-det').textContent=`${itemsPickeados}/${ocTotalItems} productos · ${totQty}/${ocTotalQty} unidades`;
+    document.getElementById('oc-progreso-wrap').style.display='block';
+  }
+
+  // ── Panel de alertas de discrepancias ──
+  const alertasEl = document.getElementById('ses-alertas');
+  const excesos   = items.filter(i=>i.esperado>0 && i.qty>i.esperado);
+  const faltantes = items.filter(i=>i.esperado>0 && i.qty>0 && i.qty<i.esperado);
+  if(excesos.length || faltantes.length){
+    let html = '<div style="background:#fff8e1;border:1.5px solid #ffc107;border-radius:9px;padding:10px 14px;font-size:.82rem">';
+    html += '<div style="font-weight:700;color:#856404;margin-bottom:7px">⚠️ Diferencias detectadas en esta sesión</div>';
+    excesos.forEach(i=>{
+      const diff = i.qty - i.esperado;
+      html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid #ffe082">
+        <span><strong>${i.nombre}</strong> <code style="font-size:.72rem;color:#888">${i.codigo}</code></span>
+        <span style="color:#e65100;font-weight:700;white-space:nowrap;margin-left:12px">+${diff} exceso (${i.qty}/${i.esperado})</span>
+      </div>`;
+    });
+    faltantes.forEach(i=>{
+      const diff = i.esperado - i.qty;
+      html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid #ffe082">
+        <span><strong>${i.nombre}</strong> <code style="font-size:.72rem;color:#888">${i.codigo}</code></span>
+        <span style="color:var(--r);font-weight:700;white-space:nowrap;margin-left:12px">−${diff} faltante (${i.qty}/${i.esperado})</span>
+      </div>`;
+    });
+    html += '</div>';
+    alertasEl.innerHTML = html;
+    alertasEl.style.display = '';
+  } else {
+    alertasEl.style.display = 'none';
+    alertasEl.innerHTML = '';
+  }
+
+  const wrap=document.getElementById('ses-items');
+  if(!items.length){wrap.innerHTML='<div class="empty">Escaneá el primer producto</div>';return}
+  wrap.innerHTML=items.map(i=>{
+    const esp=i.esperado||0;
+    const pct=esp>0?Math.min(100,Math.round(i.qty/esp*100)):0;
+    const diff=esp>0?i.qty-esp:null;
+    let rowClass='',diffTxt='',barClass='prog-v';
+    if(esp>0){
+      if(diff<0){rowClass='item-faltante';diffTxt=`<span style="color:var(--r)">${diff}</span>`;barClass='prog-am';}
+      else if(diff>0){rowClass='item-exceso';diffTxt=`<span style="color:var(--am)">+${diff}</span>`;barClass='prog-am';}
+      else{rowClass='item-completo';diffTxt='<span style="color:var(--v)">✔</span>';}
+    }
+    const prodStock = stockData.find(s=>s.codigo===i.codigo);
+    const tipoP = prodStock?.tipo;
+    const tipoBadge = !tipoP ? '' : tipoP==='nuevo'
+      ? `<span style="background:#d63384;color:#fff;font-size:.6rem;padding:1px 5px;border-radius:8px;font-weight:700;vertical-align:middle">NUEVO</span>`
+      : `<span style="background:#0d6efd;color:#fff;font-size:.6rem;padding:1px 5px;border-radius:8px;font-weight:700;vertical-align:middle">REPO</span>`;
+    return `<div class="ses-item ${rowClass}">
+      <div style="flex:1;min-width:0">
+        <div class="ses-nombre">${i.nombre} ${tipoBadge}</div>
+        <div class="ses-code">${i.codigo}</div>
+        ${esp>0?`<div class="ses-bar-w"><div class="ses-bar ${barClass}" style="width:${pct}%"></div></div>`:''}
+      </div>
+      ${esp>0?`<div class="ses-esp">${esp}</div>`:''}
+      <div class="ses-rec">×${i.qty}</div>
+      ${diff!==null?`<div class="ses-diff">${diffTxt}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+async function retomarSesionPausada(){
+  const wrap = document.getElementById('sesion-pausada-wrap');
+  const sesId = parseInt(wrap.dataset.sesId);
+  const ocId = wrap.dataset.ocId ? parseInt(wrap.dataset.ocId) : null;
+  wrap.style.display = 'none';
+  await _activarSesion(sesId, ocId);
+  showToast('Sesión retomada');
+}
+
+function pausarSesion(){
+  cerrarCamara();
+  sesionActiva=null; itemsSesion={}; ocItemsSesion={}; prodSel=null;
+  document.getElementById('recep-activa').style.display='none';
+  document.getElementById('recep-inicio').style.display='block';
+  showToast('Sesión pausada. Podés retomarla cuando quieras.');
+}
+
+let _motivosFaltante = {};  // {item_sesion_id: 'no_llego'|'otra_caja'}
+
+async function pedirCerrar(){
+  // Check for faltantes first
+  const rf = await fetch(`/api/sesiones/${sesionActiva.id}/faltantes`);
+  const faltantes = await rf.json();
+  _motivosFaltante = {};
+
+  if(faltantes.length > 0){
+    // Pre-fill any already-saved motivos
+    faltantes.forEach(f => { if(f.motivo_faltante) _motivosFaltante[f.item_sesion_id] = f.motivo_faltante; });
+    renderFaltantesModal(faltantes);
+    abrirMo('mo-faltantes-rev');
+    return;
+  }
+  // No faltantes → go straight to close modal
+  abrirCierreModal();
+}
+
+function renderFaltantesModal(faltantes){
+  const lista = document.getElementById('faltantes-lista');
+  lista.innerHTML = faltantes.map(f => {
+    const selNoLlego  = _motivosFaltante[f.item_sesion_id]==='no_llego'  ? 'bv' : 'bo';
+    const selOtraCaja = _motivosFaltante[f.item_sesion_id]==='otra_caja' ? 'bv' : 'bo';
+    return `<div style="background:#f8f9fa;border-radius:8px;padding:12px;border:1px solid #dee2e6" data-iid="${f.item_sesion_id}">
+      <div style="font-size:.83rem;color:#888;margin-bottom:2px">${f.codigo}</div>
+      <div style="font-weight:600;margin-bottom:8px">${f.nombre}</div>
+      <div style="font-size:.82rem;margin-bottom:8px">
+        Recibido: <strong>${f.cantidad_recibida}</strong> / Esperado: <strong>${f.cantidad_esperada}</strong>
+        &nbsp;— Faltante: <strong style="color:var(--r)">${f.faltante}</strong>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn ${selNoLlego} bsm" style="flex:1" onclick="setMotivo(${f.item_sesion_id},'no_llego',this.closest('[data-iid]'))">❌ No llegó</button>
+        <button class="btn ${selOtraCaja} bsm" style="flex:1" onclick="setMotivo(${f.item_sesion_id},'otra_caja',this.closest('[data-iid]'))">📦 Viene en otra caja</button>
+      </div>
+    </div>`;
+  }).join('');
+  actualizarBtnFaltantes(faltantes.length);
+}
+
+function setMotivo(itemId, motivo, card){
+  _motivosFaltante[itemId] = motivo;
+  // Update button styles in this card
+  const btns = card.querySelectorAll('button');
+  btns[0].className = 'btn bsm ' + (motivo==='no_llego' ? 'bv' : 'bo');
+  btns[1].className = 'btn bsm ' + (motivo==='otra_caja' ? 'bv' : 'bo');
+  // Recount
+  const total = document.querySelectorAll('#faltantes-lista [data-iid]').length;
+  actualizarBtnFaltantes(total);
+}
+
+function actualizarBtnFaltantes(total){
+  const decididos = Object.keys(_motivosFaltante).length;
+  const btn = document.getElementById('btn-confirmar-faltantes');
+  btn.disabled = decididos < total;
+  btn.textContent = decididos < total
+    ? `Faltan decidir ${total - decididos} ítem(s)`
+    : 'Continuar →';
+}
+
+function confirmarFaltantes(){
+  cerrarMo('mo-faltantes-rev');
+  abrirCierreModal();
+}
+
+function abrirCierreModal(){
+  const items=Object.values(itemsSesion);
+  const total=items.reduce((s,i)=>s+i.qty,0);
+  const ocTotal=Object.values(ocItemsSesion).reduce((s,i)=>s+i.pedido,0);
+  let html=`Productos: <strong>${items.length}</strong><br>Unidades recibidas: <strong>${total}</strong>`;
+  if(ocTotal>0){
+    const pct=Math.round(total/ocTotal*100);
+    html+=`<br>Progreso contra OC: <strong>${pct}%</strong> (${total}/${ocTotal} unidades)`;
+  }
+  const nFalt = Object.keys(_motivosFaltante).length;
+  if(nFalt>0){
+    const noLlego  = Object.values(_motivosFaltante).filter(m=>m==='no_llego').length;
+    const otraCaja = Object.values(_motivosFaltante).filter(m=>m==='otra_caja').length;
+    html += `<br>⚠️ Faltantes: <strong>${nFalt}</strong>`;
+    if(noLlego)  html += ` · ❌ No llegó: <strong>${noLlego}</strong>`;
+    if(otraCaja) html += ` · 📦 Otra caja: <strong>${otraCaja}</strong>`;
+  }
+  html+=`<br>Responsable: <strong>${sesionActiva.usuario}</strong>`;
+  document.getElementById('res-cierre').innerHTML=html;
+  document.getElementById('notas-cierre').value='';
+  abrirMo('mo-cerrar-ses');
+}
+
+async function confirmarCierre(){
+  const notas=document.getElementById('notas-cierre').value.trim();
+  await fetch(`/api/sesiones/${sesionActiva.id}/cerrar`,{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({notas, motivos: _motivosFaltante})
+  });
+  cerrarMo('mo-cerrar-ses');
+  window.location.href=`/api/sesiones/${sesionActiva.id}/reporte`;
+  showToast('Sesión cerrada. Reporte descargado.');
+  sesionActiva=null;itemsSesion={};ocItemsSesion={};prodSel=null;_motivosFaltante={};
+  document.getElementById('recep-activa').style.display='none';
+  document.getElementById('recep-inicio').style.display='block';
+  ['rec-remito','rec-notas'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('rec-oc').value='';
+  document.getElementById('rec-oc-preview').style.display='none';
+}
+
+// ══════════════════════════════════════════════════════════════
+// STOCK — vista dual (por OC / por producto)
+// ══════════════════════════════════════════════════════════════
+let stockView = 'oc';
+let stockPagina = 1;
+const STOCK_POR_PAG = 20;
+let ocDetalleCache = {};
+
+function setStockView(v){
+  stockView = v;
+  document.getElementById('vt-oc').classList.toggle('active', v==='oc');
+  document.getElementById('vt-prod').classList.toggle('active', v==='prod');
+  document.getElementById('stock-view-oc').style.display   = v==='oc'   ? '' : 'none';
+  document.getElementById('stock-view-prod').style.display = v==='prod' ? '' : 'none';
+  stockPagina = 1;
+  if(v==='oc') renderStockPorOC(); else renderStock();
+}
+
+function filtrarStock(){
+  stockPagina = 1;
+  if(stockView==='oc') renderStockPorOC(); else renderStock();
+}
+
+// ── Vista por OC (agrupado por marca) ────────────────────────
+async function renderStockPorOC(){
+  const q   = document.getElementById('buscar-stock').value.toLowerCase();
+  const est = document.getElementById('filtro-estado-stock').value;
+  const r   = await fetch('/api/oc');
+  const ocs = await r.json();
+
+  let lista = ocs.filter(o => {
+    const matchQ = !q || o.numero.toLowerCase().includes(q) ||
+      (o.proveedor_nombre||'').toLowerCase().includes(q);
+    const matchEst = !est || o.estado === est;
+    return matchQ && matchEst;
+  });
+
+  // Agrupar por proveedor
+  const grupos = {};
+  lista.forEach(oc => {
+    const prov = oc.proveedor_nombre || 'Sin proveedor';
+    if(!grupos[prov]) grupos[prov] = [];
+    grupos[prov].push(oc);
+  });
+
+  const cont = document.getElementById('stock-oc-grupos');
+  if(!Object.keys(grupos).length){
+    cont.innerHTML = '<div class="empty">Sin OCs que coincidan con el filtro</div>';
+    return;
+  }
+
+  cont.innerHTML = Object.entries(grupos).map(([prov, ocList]) => {
+    const totItems = ocList.reduce((s,o)=>s+(o.total_items||0),0);
+    const totUnids = ocList.reduce((s,o)=>s+(o.total_unidades||0),0);
+    const brandId  = 'brand-' + prov.replace(/[^a-z0-9]/gi,'_');
+    return `<div class="brand-group">
+      <div class="brand-hdr" onclick="toggleBrand('${brandId}',this)">
+        <span>🏢 ${prov}</span>
+        <span style="display:flex;align-items:center;gap:14px">
+          <span style="font-size:.78rem;font-weight:400;opacity:.85">${ocList.length} OC${ocList.length>1?'s':''} · ${totItems} productos · ${totUnids} unidades</span>
+          <span class="chev">▼</span>
+        </span>
+      </div>
+      <div class="brand-ocs" id="${brandId}">
+        ${ocList.map(oc => ocRowHtml(oc)).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleBrand(id, hdr){
+  const el  = document.getElementById(id);
+  const chev = hdr.querySelector('.chev');
+  const collapsed = el.style.display === 'none';
+  el.style.display = collapsed ? '' : 'none';
+  if(chev) chev.style.transform = collapsed ? '' : 'rotate(-90deg)';
+}
+
+function ocRowHtml(oc){
+  const dias = oc.fecha_estimada_llegada
+    ? Math.round((new Date(oc.fecha_estimada_llegada)-new Date())/(1000*60*60*24))
+    : null;
+  let urgencia = '';
+  if(dias!==null && ['pendiente','en_recepcion'].includes(oc.estado)){
+    if(dias<0)      urgencia=`<span class="dias-badge dias-rojo">Atrasado ${Math.abs(dias)}d</span>`;
+    else if(dias<=3)urgencia=`<span class="dias-badge dias-am">En ${dias}d</span>`;
+    else            urgencia=`<span class="dias-badge dias-verde">En ${dias}d</span>`;
+  }
+  return `
+    <div class="oc-row" id="ocrow-${oc.id}" onclick="toggleOCDetalle(${oc.id},this)">
+      <div class="oc-num">📋 ${oc.numero}</div>
+      <div class="oc-meta">
+        <span>📅 Llegada: <strong>${oc.fecha_estimada_llegada?fmtFecha(oc.fecha_estimada_llegada):'—'}</strong></span>
+        <span>📦 <strong>${oc.total_items||0}</strong> productos</span>
+        <span>📏 <strong>${oc.total_unidades||0}</strong> unidades</span>
+        ${oc.total?`<span>💰 <strong>${oc.total}</strong> ${oc.moneda}</span>`:''}
+        ${(oc.count_nuevo||oc.count_repo)?`<span style="display:inline-flex;gap:5px;align-items:center">${oc.count_nuevo?`<span style="background:#d63384;color:#fff;font-size:.62rem;padding:1px 7px;border-radius:8px;font-weight:700">NUEVO ${oc.count_nuevo}</span>`:''}${oc.count_repo?`<span style="background:#0d6efd;color:#fff;font-size:.62rem;padding:1px 7px;border-radius:8px;font-weight:700">REPO ${oc.count_repo}</span>`:''}</span>`:''}
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+        ${urgencia}
+        <span class="cargo-badge cb-${oc.estado}">${estadoLabel(oc.estado)}</span>
+        <span style="color:#bbb;font-size:.8rem;min-width:14px;text-align:center" id="ocrow-chev-${oc.id}">▶</span>
+      </div>
+    </div>
+    <div class="oc-expand" id="ocexp-${oc.id}" style="display:none"></div>`;
+}
+
+async function toggleOCDetalle(id, row){
+  const expDiv = document.getElementById(`ocexp-${id}`);
+  const chev   = document.getElementById(`ocrow-chev-${id}`);
+  if(expDiv.style.display !== 'none'){
+    expDiv.style.display='none'; row.classList.remove('expanded');
+    if(chev) chev.textContent='▶'; return;
+  }
+  row.classList.add('expanded');
+  if(chev) chev.textContent='▼';
+  expDiv.style.display='';
+  if(ocDetalleCache[id]){ renderOCExpand(id, ocDetalleCache[id]); return; }
+  expDiv.innerHTML='<div style="padding:14px;text-align:center;color:#aaa;font-size:.83rem">Cargando...</div>';
+  const r = await fetch(`/api/oc/${id}`);
+  const d = await r.json();
+  ocDetalleCache[id] = d;
+  renderOCExpand(id, d);
+}
+
+function renderOCExpand(id, d){
+  const expDiv = document.getElementById(`ocexp-${id}`);
+  if(!d||!d.items){expDiv.innerHTML='<div class="empty">Sin ítems</div>';return;}
+  const totalPedido  = d.items.reduce((s,i)=>s+i.cantidad_pedida,0);
+  const totalRecibido= d.items.reduce((s,i)=>s+(i.cantidad_recibida_total||0),0);
+  expDiv.innerHTML = `<table>
+    <thead><tr>
+      <th>Código</th><th>Producto</th><th>Categoría</th>
+      <th style="text-align:right">Pedido</th>
+      <th style="text-align:right">Recibido</th>
+      <th style="text-align:right">Stock</th>
+      <th>Tipo</th><th>Estado</th>
+    </tr></thead>
+    <tbody>
+      ${d.items.map(i=>{
+        const rec  = i.cantidad_recibida_total||0;
+        const diff = rec - i.cantidad_pedida;
+        const stock= i.stock_actual ?? (stockData.find(s=>s.id===i.producto_id)?.stock_actual ?? 0);
+        let badge  = '';
+        if(rec===0)     badge='<span class="badge bwarn">Pendiente</span>';
+        else if(diff>=0)badge='<span class="badge bok">✔ Completo</span>';
+        else            badge=`<span class="badge berr">${Math.abs(diff)} falt.</span>`;
+        const tipoV = i.tipo ?? (stockData.find(s=>s.id===i.producto_id)?.tipo);
+        const tipoBadge = !tipoV ? '' : tipoV==='nuevo'
+          ? `<span style="background:#d63384;color:#fff;font-size:.65rem;padding:1px 6px;border-radius:8px;font-weight:700">NUEVO</span>`
+          : `<span style="background:#0d6efd;color:#fff;font-size:.65rem;padding:1px 6px;border-radius:8px;font-weight:700">REPO</span>`;
+        return `<tr>
+          <td><code style="font-size:.73rem">${i.producto_codigo}</code></td>
+          <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${i.producto_nombre}">${i.producto_nombre}</td>
+          <td>${i.categoria||'—'}</td>
+          <td style="text-align:right;font-weight:700">${i.cantidad_pedida}</td>
+          <td style="text-align:right">${rec}</td>
+          <td style="text-align:right;font-weight:700;color:${stock>0?'var(--v)':'var(--r)'}">${stock}</td>
+          <td>${tipoBadge}</td>
+          <td>${badge}</td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  </table>
+  <div class="oc-expand-foot">
+    <span>Total pedido: <strong>${totalPedido}</strong></span>
+    <span>Total recibido: <strong>${totalRecibido}</strong></span>
+    <button class="btn bv bsm" onclick="event.stopPropagation();irAOC(${id})">Ver OC completa →</button>
+  </div>`;
+}
+
+function irAOC(id){
+  const btn = document.querySelector('[data-tab="ocs"]');
+  if(btn){ setTab('ocs',btn); verOCDesdeDB(id); }
+}
+
+// ── Vista por Producto (con paginación) ──────────────────────
+function renderResumen(){
+  const t =stockData.length;
+  const ts=stockData.reduce((s,p)=>s+p.stock_actual,0);
+  const ss=stockData.filter(p=>p.stock_actual<=0).length;
+  const bm=stockData.filter(p=>p.stock_actual>0&&p.stock_minimo>0&&p.stock_actual<=p.stock_minimo).length;
+  document.getElementById('resumen-cards').innerHTML=`
+    <div class="kpi"><div class="num">${t}</div><div class="lbl">Productos registrados</div></div>
+    <div class="kpi"><div class="num">${ts}</div><div class="lbl">Unidades en stock</div></div>
+    <div class="kpi r"><div class="num">${ss}</div><div class="lbl">Sin stock</div></div>
+    <div class="kpi am"><div class="num">${bm}</div><div class="lbl">Bajo mínimo</div></div>`;
+  const cats=[...new Set(stockData.map(p=>p.categoria).filter(Boolean))].sort();
+  const sel=document.getElementById('filtro-cat');const v=sel.value;
+  sel.innerHTML='<option value="">Todas las categorías</option>'+cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+  sel.value=v;
+}
+
+function renderStock(){
+  const q    = document.getElementById('buscar-stock').value.toLowerCase();
+  const cat  = document.getElementById('filtro-cat').value;
+  const tipo = document.getElementById('filtro-tipo-stock')?.value || '';
+  const lista = stockData.filter(p=>
+    (!q||(p.nombre.toLowerCase().includes(q)||p.codigo.toLowerCase().includes(q)))&&
+    (!cat||p.categoria===cat)&&
+    (!tipo||(tipo==='sin'?(!p.tipo):p.tipo===tipo))
+  );
+  const total    = lista.length;
+  const totalPags= Math.max(1, Math.ceil(total/STOCK_POR_PAG));
+  if(stockPagina>totalPags) stockPagina=1;
+  const inicio   = (stockPagina-1)*STOCK_POR_PAG;
+  const slice    = lista.slice(inicio, inicio+STOCK_POR_PAG);
+
+  const tbody=document.getElementById('tabla-stock');
+  if(!slice.length){tbody.innerHTML='<tr><td colspan="6" class="empty">Sin productos</td></tr>';}
+  else tbody.innerHTML=slice.map(p=>{
+    const est=p.stock_actual<=0
+      ?'<span class="badge berr">Sin stock</span>'
+      :p.stock_minimo>0&&p.stock_actual<=p.stock_minimo
+        ?'<span class="badge bwarn">Bajo mínimo</span>'
+        :'<span class="badge bok">En stock</span>';
+    const tipoBadge = !p.tipo ? '' : p.tipo==='nuevo'
+      ? `<span style="background:#d63384;color:#fff;font-size:.6rem;padding:1px 5px;border-radius:7px;font-weight:700;margin-left:4px;vertical-align:middle">NUEVO</span>`
+      : `<span style="background:#0d6efd;color:#fff;font-size:.6rem;padding:1px 5px;border-radius:7px;font-weight:700;margin-left:4px;vertical-align:middle">REPO</span>`;
+    return `<tr><td><code>${p.codigo}</code></td><td>${p.nombre}${tipoBadge}</td><td>${p.categoria||'—'}</td>
+      <td><strong>${p.stock_actual}</strong> ${p.unidad}</td><td>${p.stock_minimo}</td><td>${est}</td></tr>`;
+  }).join('');
+
+  // Paginación
+  const pagDiv=document.getElementById('stock-pag-ctrl');
+  if(totalPags<=1){
+    pagDiv.innerHTML=`<span class="pag-info">${total} producto${total!==1?'s':''}</span>`;
+    return;
+  }
+  let pags='';
+  for(let i=1;i<=totalPags;i++){
+    if(i===1||i===totalPags||Math.abs(i-stockPagina)<=2)
+      pags+=`<button class="pag-btn${i===stockPagina?' active':''}" onclick="irPaginaStock(${i})">${i}</button>`;
+    else if((i===2&&stockPagina>4)||(i===totalPags-1&&stockPagina<totalPags-3))
+      pags+=`<span class="pag-info">…</span>`;
+  }
+  pagDiv.innerHTML=`
+    <button class="pag-btn" onclick="irPaginaStock(${stockPagina-1})" ${stockPagina<=1?'disabled':''}>‹</button>
+    ${pags}
+    <button class="pag-btn" onclick="irPaginaStock(${stockPagina+1})" ${stockPagina>=totalPags?'disabled':''}>›</button>
+    <span class="pag-info">${inicio+1}–${Math.min(inicio+STOCK_POR_PAG,total)} de ${total}</span>`;
+}
+
+function irPaginaStock(p){ stockPagina=p; renderStock(); }
+
+function actualizarSels(){
+  const sel=document.getElementById('egr-prod');const v=sel.value;
+  sel.innerHTML='<option value="">— Seleccionar —</option>'+
+    stockData.map(p=>`<option value="${p.id}">${p.codigo} — ${p.nombre} (${p.stock_actual})</option>`).join('');
+  sel.value=v;
+  const fp=document.getElementById('filtro-prod-hist');const fv=fp.value;
+  fp.innerHTML='<option value="">Todos los productos</option>'+
+    stockData.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');
+  fp.value=fv;
+}
+
+async function registrarEgreso(){
+  const usuario=getUser()||'Sin nombre';
+  const pid=document.getElementById('egr-prod').value;
+  const qty=parseInt(document.getElementById('egr-qty').value);
+  if(!pid||!qty||qty<=0){showToast('Completá producto y cantidad','err');return}
+  const motivo=document.getElementById('egr-motivo').value;
+  const body={tipo:'egreso',producto_id:pid,cantidad:qty,
+    notas:[motivo,document.getElementById('egr-notas').value].filter(Boolean).join(' — '),usuario};
+  const r=await fetch('/api/movimientos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.ok){showToast('Egreso registrado');document.getElementById('egr-qty').value='';document.getElementById('egr-notas').value='';document.getElementById('egr-motivo').value='';}
+  else showToast('Error','err');
+}
+
+async function cargarHistorial(){
+  const tipo=document.getElementById('filtro-tipo').value;
+  const prod=document.getElementById('filtro-prod-hist').value;
+  let url='/api/movimientos?limit=300';
+  if(tipo)url+='&tipo='+tipo;if(prod)url+='&producto_id='+prod;
+  const r=await fetch(url);const data=await r.json();
+  const tbody=document.getElementById('tabla-hist');
+  if(!data.length){tbody.innerHTML='<tr><td colspan="9" class="empty">Sin movimientos</td></tr>';return}
+  tbody.innerHTML=data.map(m=>{
+    const f=new Date(m.fecha).toLocaleString('es-AR');
+    const badge=`<span class="badge b${m.tipo.slice(0,3)}">${m.tipo}</span>`;
+    const cant=m.tipo==='egreso'?`<span style="color:var(--r)">-${m.cantidad}</span>`:`<span style="color:var(--v)">+${m.cantidad}</span>`;
+    return `<tr><td style="font-size:.74rem;white-space:nowrap">${f}</td><td>${badge}</td>
+      <td><strong>${m.producto_nombre}</strong><br><small style="color:#aaa">${m.producto_codigo}</small></td>
+      <td>${cant}</td><td>${m.proveedor_nombre||'—'}</td><td>${m.numero_remito||'—'}</td>
+      <td>${m.sesion_id?`#${m.sesion_id}`:'—'}</td><td>${m.usuario||'—'}</td>
+      <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis">${m.notas||'—'}</td></tr>`;
+  }).join('');
+}
+
+async function cargarSesiones(){
+  const r=await fetch('/api/sesiones');const data=await r.json();
+  const tbody=document.getElementById('tabla-ses');
+  if(!data.length){tbody.innerHTML='<tr><td colspan="9" class="empty">Sin sesiones</td></tr>';return}
+  tbody.innerHTML=data.map(s=>`
+    <tr class="clickable" onclick="verDetSesion(${s.id})">
+      <td><strong>#${s.id}</strong></td>
+      <td style="font-size:.77rem">${new Date(s.fecha_inicio).toLocaleString('es-AR')}</td>
+      <td>${s.oc_numero?`OC ${s.oc_numero}`:'—'}</td>
+      <td>${s.usuario}</td><td>${s.proveedor_nombre||'—'}</td>
+      <td>${s.items_count||0}</td><td>${s.total_unidades||0}</td>
+      <td><span class="badge b${s.estado.slice(0,2)}">${s.estado}</span></td>
+      <td onclick="event.stopPropagation()">
+        <button class="btn bo bsm" onclick="window.location.href='/api/sesiones/${s.id}/reporte'">⬇ CSV</button>
+      </td>
+    </tr>`).join('');
+  document.getElementById('ses-detalle').style.display='none';
+}
+
+async function verDetSesion(sid){
+  const r=await fetch(`/api/sesiones/${sid}`);const d=await r.json();
+  const tbody=document.getElementById('ses-det-items');
+  document.getElementById('ses-det-tit').textContent=`Sesión #${sid} — ${d.sesion.usuario}`;
+  if(!d.items.length){tbody.innerHTML='<tr><td colspan="7" class="empty">Sin ítems</td></tr>';}
+  else tbody.innerHTML=d.items.map(i=>{
+    const diff=i.cantidad_recibida-i.cantidad_esperada;
+    let est='',cls='';
+    if(i.cantidad_esperada===0){est='Sin OC';cls='';}
+    else if(diff===0){est='✔ OK';cls='bok';}
+    else if(diff>0){est=`+${diff} exceso`;cls='bwarn';}
+    else{est=`${diff} faltante`;cls='berr';}
+    return `<tr><td><code>${i.producto_codigo}</code></td><td>${i.producto_nombre}</td>
+      <td>${i.cantidad_esperada||'—'}</td><td><strong>${i.cantidad_recibida}</strong></td>
+      <td style="font-weight:700">${i.cantidad_esperada>0?diff:'—'}</td>
+      <td>${i.cantidad_esperada>0?`<span class="badge ${cls}">${est}</span>`:''}</td>
+      <td>${i.usuario_confirmo||'—'}</td></tr>`;
+  }).join('');
+  document.getElementById('ses-detalle').style.display='block';
+  document.getElementById('ses-detalle').scrollIntoView({behavior:'smooth'});
+}
+
+// ══════════════════════════════════════════════════════════════
+// PRODUCTOS Y PROVEEDORES
+// ══════════════════════════════════════════════════════════════
+async function cargarProds(){
+  const r=await fetch('/api/productos');productos=await r.json();
+  const tbody=document.getElementById('tabla-prods');
+  if(!productos.length){tbody.innerHTML='<tr><td colspan="6" class="empty">Sin productos</td></tr>';return}
+  tbody.innerHTML=productos.map(p=>`<tr>
+    <td><code>${p.codigo}</code></td><td>${p.nombre}</td><td>${p.categoria||'—'}</td>
+    <td>${p.unidad}</td><td>${p.stock_minimo}</td>
+    <td><button class="btn bo bsm" onclick="abrirModalProd(${p.id})">✏</button>
+        <button class="btn br bsm" onclick="elimProd(${p.id})" style="margin-left:4px">🗑</button></td>
+  </tr>`).join('');
+}
+
+function abrirModalProd(id){
+  document.getElementById('edit-prod-id').value=id||'';
+  if(id){
+    const p=productos.find(x=>x.id===id);
+    document.getElementById('mo-prod-tit').textContent='Editar Producto';
+    document.getElementById('prod-cod').value=p.codigo;
+    document.getElementById('prod-nom').value=p.nombre;
+    document.getElementById('prod-cat').value=p.categoria||'';
+    document.getElementById('prod-uni').value=p.unidad;
+    document.getElementById('prod-min').value=p.stock_minimo;
+  }else{
+    document.getElementById('mo-prod-tit').textContent='Nuevo Producto';
+    ['prod-cod','prod-nom','prod-cat'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('prod-uni').value='unidad';
+    document.getElementById('prod-min').value='0';
+  }
+  abrirMo('mo-prod');
+}
+
+async function guardarProd(){
+  const id=document.getElementById('edit-prod-id').value;
+  const body={codigo:document.getElementById('prod-cod').value.trim(),nombre:document.getElementById('prod-nom').value.trim(),
+    categoria:document.getElementById('prod-cat').value.trim(),unidad:document.getElementById('prod-uni').value,
+    stock_minimo:parseInt(document.getElementById('prod-min').value)||0};
+  if(!body.codigo||!body.nombre){showToast('Código y nombre son obligatorios','err');return}
+  const r=await fetch(id?`/api/productos/${id}`:'/api/productos',{
+    method:id?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  });
+  const d=await r.json();
+  if(d.ok){cerrarMo('mo-prod');cargarProds();showToast('Producto guardado');}
+  else showToast('Error: código ya existe','err');
+}
+
+async function elimProd(id){
+  if(!confirm('¿Eliminar este producto?'))return;
+  await fetch(`/api/productos/${id}`,{method:'DELETE'});
+  cargarProds();showToast('Eliminado');
+}
+
+async function cargarProvs(){
+  const r=await fetch('/api/proveedores');proveedores=await r.json();
+  const tbody=document.getElementById('tabla-provs');
+  if(!proveedores.length){tbody.innerHTML='<tr><td colspan="2" class="empty">Sin proveedores</td></tr>';return}
+  tbody.innerHTML=proveedores.map(p=>`<tr><td>${p.nombre}</td><td>${p.contacto||'—'}</td></tr>`).join('');
+}
+
+function abrirModalProv(){
+  ['prov-nom','prov-con'].forEach(id=>document.getElementById(id).value='');
+  abrirMo('mo-prov');
+}
+
+async function guardarProv(){
+  const body={nombre:document.getElementById('prov-nom').value.trim(),contacto:document.getElementById('prov-con').value.trim()};
+  if(!body.nombre){showToast('El nombre es obligatorio','err');return}
+  await fetch('/api/proveedores',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  cerrarMo('mo-prov');cargarProvs();cargarProveedoresSelectAll();showToast('Proveedor guardado');
+}
+
+async function cargarProveedoresSelectAll(){
+  const r=await fetch('/api/proveedores');proveedores=await r.json();
+  const opts='<option value="">—</option>'+proveedores.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');
+  ['rec-proveedor','oc-prov'].forEach(id=>{const s=document.getElementById(id);const v=s.value;s.innerHTML=opts;s.value=v;});
+}
+
+// ══════════════════════════════════════════════════════════════
+// UTILIDADES
+// ══════════════════════════════════════════════════════════════
+function exportarCSV(tipo){window.location.href=`/api/exportar/${tipo}`}
+
+let _cruceOCPendiente = null;  // {tipos: {pid: 'nuevo'|'repo'}, nuevo: N, repo: N}
+
+async function previsualizarCruceOC(input){
+  const file = input.files[0]; if(!file) return;
+  if(!ocActiva){ showToast('No hay OC activa','err'); return; }
+
+  const estadoEl  = document.getElementById('oc-tipo-estado');
+  const previewEl = document.getElementById('oc-tipo-preview');
+  const previewTxt= document.getElementById('oc-tipo-preview-txt');
+  estadoEl.textContent = '⏳ Leyendo...';
+  previewEl.style.display = 'none';
+
+  const fd = new FormData(); fd.append('archivo', file);
+  try {
+    const r = await fetch('/api/productos/leer-codigos', {method:'POST', body:fd});
+    const d = await r.json();
+    if(!d.ok){ showToast(d.error||'Error leyendo archivo','err'); estadoEl.textContent=''; return; }
+
+    const codsArchivo = new Set(d.codigos.map(c=>c.trim().toUpperCase()));
+    const tipos = {};
+    ocActiva.items.forEach(i=>{
+      tipos[i.producto_id] = codsArchivo.has(i.producto_codigo.trim().toUpperCase()) ? 'repo' : 'nuevo';
+    });
+    const nuevo = Object.values(tipos).filter(t=>t==='nuevo').length;
+    const repo  = Object.values(tipos).filter(t=>t==='repo').length;
+    _cruceOCPendiente = {tipos, nuevo, repo};
+
+    estadoEl.textContent = '';
+    previewTxt.innerHTML = `
+      <span style="background:#0d6efd;color:#fff;padding:1px 8px;border-radius:6px;font-weight:700;font-size:.78rem">REPO</span>
+      <strong style="margin:0 6px">${repo}</strong> productos &nbsp;·&nbsp;
+      <span style="background:#d63384;color:#fff;padding:1px 8px;border-radius:6px;font-weight:700;font-size:.78rem">NUEVO</span>
+      <strong style="margin:0 6px">${nuevo}</strong> productos
+      <span style="color:#888;font-size:.76rem;margin-left:8px">— ${d.codigos.length} códigos leídos del archivo</span>`;
+    previewEl.style.display = 'flex';
+  } catch(e){ showToast('Error de conexión','err'); estadoEl.textContent=''; }
+}
+
+function cancelarCruceOC(){
+  _cruceOCPendiente = null;
+  document.getElementById('oc-tipo-preview').style.display = 'none';
+  document.getElementById('inp-oc-tipo').value = '';
+}
+
+async function confirmarCruceOC(){
+  if(!_cruceOCPendiente){ showToast('No hay cruce pendiente','err'); return; }
+  const {tipos, nuevo, repo} = _cruceOCPendiente;
+  const r = await fetch('/api/productos/clasificar-lote', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({tipos})
+  });
+  const d = await r.json();
+  if(!d.ok){ showToast('Error guardando','err'); return; }
+
+  _cruceOCPendiente = null;
+  document.getElementById('oc-tipo-preview').style.display = 'none';
+  document.getElementById('inp-oc-tipo').value = '';
+  showToast(`✔ Cruce guardado — ${repo} REPO · ${nuevo} NUEVO`);
+  ocDetalleCache = {};
+  verOC(ocActiva.oc.id);
+}
+
+async function importarTipoProductos(input){
+  const file = input.files[0]; if(!file) return;
+  input.value='';
+  const fd = new FormData(); fd.append('archivo', file);
+  const btn = document.getElementById('btn-importar-tipo');
+  btn.disabled=true; btn.textContent='⏳ Importando...';
+  try {
+    const r = await fetch('/api/productos/importar-tipo', {method:'POST', body:fd});
+    const d = await r.json();
+    if(!d.ok){ showToast(d.error||'Error al importar','err'); return; }
+    let msg = `✔ ${d.actualizados} producto${d.actualizados!==1?'s':''} actualizados`;
+    if(d.no_encontrados?.length) msg += ` · ${d.no_encontrados.length} códigos no encontrados`;
+    if(d.errores_tipo) msg += ` · ${d.errores_tipo} filas con tipo no reconocido`;
+    showToast(msg, d.no_encontrados?.length ? 'w' : '');
+    if(d.no_encontrados?.length){
+      console.warn('Códigos no encontrados:', d.no_encontrados);
+    }
+    // Refrescar vistas
+    if(stockView==='oc') renderStockPorOC(); else renderStock();
+  } catch(e){ showToast('Error de conexión','err'); }
+  finally{ btn.disabled=false; btn.textContent='📥 Importar NUEVO/REPO'; }
+}
+function abrirMo(id){document.getElementById(id).classList.add('open')}
+function cerrarMo(id){document.getElementById(id).classList.remove('open')}
+document.querySelectorAll('.mo').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open')}));
+
+let tTimer;
+function showToast(msg,type){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className='toast show '+(type==='err'?'err':type==='w'?'w':'v');
+  clearTimeout(tTimer);tTimer=setTimeout(()=>t.classList.remove('show'),3500);
+}
+
+function fmtFecha(f){
+  if(!f)return'—';const d=new Date(f+'T00:00:00');
+  return d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'});
+}
+function fmtHora(f){
+  if(!f)return'';const d=new Date(f);
+  return d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+}
+function estadoLabel(e){
+  const m={pendiente:'Pendiente',en_recepcion:'En recepción',completada:'Completada',parcial:'Parcial',cancelada:'Cancelada'};
+  return m[e]||e;
+}
+
+// ══════════════════════════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════════════════════════
+let usuarioActual = null;
+
+async function cargarSesionActual() {
+  const r = await fetch('/api/auth/me');
+  if (r.status === 401) { window.location.href = '/login'; return; }
+  usuarioActual = await r.json();
+  if (!usuarioActual) { window.location.href = '/login'; return; }
+
+  document.getElementById('hdr-nombre').textContent = usuarioActual.nombre;
+  const rolDisplay = {admin:'ADMIN', supervisor:'SUPERVISOR', operario:'PICKER'};
+  document.getElementById('hdr-rol').textContent = rolDisplay[usuarioActual.rol] || usuarioActual.rol.toUpperCase();
+
+  // Prellenar nombre en recepción
+  document.getElementById('rec-usuario').value = usuarioActual.nombre;
+
+  // Mostrar/ocultar tabs según permisos
+  const permisos = usuarioActual.permisos || [];
+  document.querySelectorAll('.tb[data-tab]').forEach(btn => {
+    const tab = btn.getAttribute('data-tab');
+    if (!permisos.includes(tab)) {
+      btn.style.display = 'none';
+    } else {
+      btn.style.display = '';
+    }
+  });
+
+  // Ocultar botones de acción según rol
+  if (!['admin','supervisor'].includes(usuarioActual.rol)) {
+    document.querySelectorAll('.admin-only,.supervisor-only').forEach(el => el.style.display='none');
+  }
+  if (usuarioActual.rol !== 'admin') {
+    document.querySelectorAll('.admin-only').forEach(el => el.style.display='none');
+  }
+}
+
+async function doLogout() {
+  await fetch('/api/auth/logout', { method: 'POST' });
+  window.location.href = '/login';
+}
+
+function getUser() {
+  return usuarioActual?.nombre || '';
+}
+
+// ══════════════════════════════════════════════════════════════
+// USUARIOS
+// ══════════════════════════════════════════════════════════════
+let usuariosData = [];
+
+async function cargarUsuarios() {
+  const r = await fetch('/api/usuarios');
+  if (r.status === 403) { showToast('Sin permisos','err'); return; }
+  usuariosData = await r.json();
+  const tbody = document.getElementById('tabla-usuarios');
+  if (!usuariosData.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty">Sin usuarios</td></tr>'; return; }
+  const rolLabel = { admin: '🔴 Admin', supervisor: '🟡 Supervisor', operario: '🟢 Picker' };
+  tbody.innerHTML = usuariosData.map(u => `
+    <tr>
+      <td><strong>${u.username}</strong></td>
+      <td>${u.nombre}</td>
+      <td>${rolLabel[u.rol] || u.rol}</td>
+      <td style="font-size:.78rem;color:#888">${u.ultimo_acceso ? new Date(u.ultimo_acceso).toLocaleString('es-AR') : 'Nunca'}</td>
+      <td><span class="badge ${u.activo ? 'bok' : 'berr'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
+      <td style="display:flex;gap:4px">
+        <button class="btn bo bsm" onclick="abrirModalUsuario(${u.id})">✏ Editar</button>
+        <button class="btn baz bsm" onclick="abrirResetPwd(${u.id},'${u.nombre}')">🔑</button>
+        ${u.id !== usuarioActual?.id
+          ? `<button class="btn br bsm" onclick="desactivarUsuario(${u.id},${u.activo})">${u.activo ? '🚫 Desactivar' : '✔ Activar'}</button>`
+          : '<span style="font-size:.75rem;color:#aaa;padding:4px">Tu cuenta</span>'}
+      </td>
+    </tr>`).join('');
+}
+
+function abrirModalUsuario(id) {
+  document.getElementById('edit-usuario-id').value = id || '';
+  document.getElementById('pwd-hint').style.display = id ? 'inline' : 'none';
+  document.getElementById('usr-activo-wrap').style.display = id ? 'block' : 'none';
+  if (id) {
+    const u = usuariosData.find(x => x.id === id);
+    document.getElementById('mo-usuario-tit').textContent = 'Editar Usuario';
+    document.getElementById('usr-username').value = u.username;
+    document.getElementById('usr-nombre').value = u.nombre;
+    document.getElementById('usr-password').value = '';
+    document.getElementById('usr-rol').value = u.rol;
+    document.getElementById('usr-activo').checked = !!u.activo;
+    document.getElementById('usr-username').readOnly = true;
+  } else {
+    document.getElementById('mo-usuario-tit').textContent = 'Nuevo Usuario';
+    ['usr-username','usr-nombre','usr-password'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('usr-rol').value = 'operario';
+    document.getElementById('usr-username').readOnly = false;
+  }
+  abrirMo('mo-usuario');
+}
+
+async function guardarUsuario() {
+  const id = document.getElementById('edit-usuario-id').value;
+  const body = {
+    username: document.getElementById('usr-username').value.trim().toLowerCase(),
+    nombre: document.getElementById('usr-nombre').value.trim(),
+    password: document.getElementById('usr-password').value,
+    rol: document.getElementById('usr-rol').value,
+    activo: document.getElementById('usr-activo').checked ? 1 : 0,
+  };
+  if (!body.nombre) { showToast('El nombre es obligatorio','err'); return; }
+  if (!id && !body.password) { showToast('La contraseña es obligatoria para usuarios nuevos','err'); return; }
+  const url = id ? `/api/usuarios/${id}` : '/api/usuarios';
+  const method = id ? 'PUT' : 'POST';
+  const r = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const data = await r.json();
+  if (data.ok) { cerrarMo('mo-usuario'); cargarUsuarios(); showToast('Usuario guardado'); }
+  else showToast(data.error || 'Error al guardar','err');
+}
+
+async function desactivarUsuario(id, activo) {
+  const u = usuariosData.find(x => x.id === id);
+  const accion = activo ? 'desactivar' : 'activar';
+  if (!confirm(`¿${accion.charAt(0).toUpperCase()+accion.slice(1)} al usuario "${u?.nombre}"?`)) return;
+  await fetch(`/api/usuarios/${id}`, {
+    method: 'PUT', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ ...u, activo: activo ? 0 : 1, password: '' })
+  });
+  cargarUsuarios(); showToast(`Usuario ${activo ? 'desactivado' : 'activado'}`);
+}
+
+let resetPwdTarget = null;
+function abrirResetPwd(uid, nombre) {
+  resetPwdTarget = uid;
+  document.getElementById('pwd-actual').value = '';
+  document.getElementById('pwd-nueva').value = '';
+  document.getElementById('pwd-confirmar').value = '';
+  document.getElementById('pwd-error').style.display = 'none';
+  document.querySelector('#mo-cambiar-pwd h2').textContent = uid === usuarioActual?.id
+    ? '🔑 Cambiar mi contraseña' : `🔑 Restablecer contraseña — ${nombre}`;
+  document.getElementById('pwd-actual').closest('.fr').style.display = uid === usuarioActual?.id ? 'block' : 'none';
+  abrirMo('mo-cambiar-pwd');
+}
+
+async function cambiarPassword() {
+  const nueva = document.getElementById('pwd-nueva').value;
+  const confirmar = document.getElementById('pwd-confirmar').value;
+  const errEl = document.getElementById('pwd-error');
+  errEl.style.display = 'none';
+  if (nueva !== confirmar) { errEl.textContent = 'Las contraseñas no coinciden'; errEl.style.display='block'; return; }
+  if (nueva.length < 4)   { errEl.textContent = 'Mínimo 4 caracteres'; errEl.style.display='block'; return; }
+
+  let url, body;
+  if (resetPwdTarget === usuarioActual?.id) {
+    url = '/api/auth/cambiar_password';
+    body = { actual: document.getElementById('pwd-actual').value, nueva };
+  } else {
+    url = `/api/usuarios/${resetPwdTarget}/reset_password`;
+    body = { password: nueva };
+  }
+  const r = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const data = await r.json();
+  if (data.ok) { cerrarMo('mo-cambiar-pwd'); showToast('Contraseña actualizada'); }
+  else { errEl.textContent = data.error || 'Error'; errEl.style.display = 'block'; }
+}
+
+// ══════════════════════════════════════════════════════════════
+// IMPORTADOR XLS
+// ══════════════════════════════════════════════════════════════
+let _crucePendiente = null;
+
+function abrirCruceTipo() {
+  const sel = document.getElementById('cruce-oc-sel');
+  sel.innerHTML = '<option value="">— Seleccioná una OC —</option>';
+  ocsData.forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o.id;
+    opt.textContent = `OC ${o.numero} — ${o.proveedor_nombre||'Sin proveedor'}`;
+    sel.appendChild(opt);
+  });
+  document.getElementById('cruce-archivo').value = '';
+  document.getElementById('cruce-resultado').style.display = 'none';
+  document.getElementById('btn-ejecutar-cruce').style.display = '';
+  document.getElementById('btn-confirmar-cruce').style.display = 'none';
+  _crucePendiente = null;
+  abrirMo('mo-cruce-tipo');
+}
+
+async function previsualizarCruce() {
+  const ocId = document.getElementById('cruce-oc-sel').value;
+  const file  = document.getElementById('cruce-archivo').files[0];
+  if(!ocId) { showToast('Seleccioná una OC','err'); return; }
+  if(!file) { showToast('Seleccioná un archivo','err'); return; }
+
+  const resEl = document.getElementById('cruce-resultado');
+  resEl.style.display = 'none';
+  _crucePendiente = null;
+
+  const rOC = await fetch(`/api/oc/${ocId}`);
+  const dOC = await rOC.json();
+  if(!dOC?.items?.length) { showToast('La OC no tiene productos','err'); return; }
+
+  const fd = new FormData(); fd.append('archivo', file);
+  const rLista = await fetch('/api/productos/leer-codigos', {method:'POST', body:fd});
+  const dLista = await rLista.json();
+  if(!dLista.ok) { showToast(dLista.error||'Error leyendo archivo','err'); return; }
+
+  const codsArchivo = new Set(dLista.codigos.map(c=>c.trim().toUpperCase()));
+  const tipos = {};
+  dOC.items.forEach(i => {
+    tipos[i.producto_id] = codsArchivo.has(i.producto_codigo.trim().toUpperCase()) ? 'repo' : 'nuevo';
+  });
+  const nuevo = Object.values(tipos).filter(t=>t==='nuevo').length;
+  const repo  = Object.values(tipos).filter(t=>t==='repo').length;
+  _crucePendiente = {tipos, nuevo, repo, ocId};
+
+  resEl.style.display = 'block';
+  resEl.style.background = '#fff8e1';
+  resEl.style.border = '1px solid #ffc107';
+  resEl.innerHTML = `
+    <div style="font-weight:700;color:#856404;margin-bottom:8px">🔍 Vista previa — confirmá para guardar</div>
+    <div style="display:flex;gap:16px;font-size:.84rem">
+      <span><span style="background:#0d6efd;color:#fff;padding:1px 7px;border-radius:6px;font-weight:700">REPO</span> <strong>${repo}</strong> productos</span>
+      <span><span style="background:#d63384;color:#fff;padding:1px 7px;border-radius:6px;font-weight:700">NUEVO</span> <strong>${nuevo}</strong> productos</span>
+    </div>
+    <div style="font-size:.76rem;color:#666;margin-top:6px">${dLista.codigos.length} códigos leídos del archivo</div>`;
+
+  document.getElementById('btn-ejecutar-cruce').style.display = 'none';
+  document.getElementById('btn-confirmar-cruce').style.display = '';
+}
+
+async function confirmarCruce() {
+  if(!_crucePendiente) return;
+  const {tipos, nuevo, repo, ocId} = _crucePendiente;
+
+  const r = await fetch('/api/productos/clasificar-lote', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({tipos})
+  });
+  const d = await r.json();
+  if(!d.ok) { showToast('Error guardando','err'); return; }
+
+  const resEl = document.getElementById('cruce-resultado');
+  resEl.style.background = '#f0faf4';
+  resEl.style.border = '1px solid var(--v)';
+  resEl.innerHTML = `
+    <div style="font-weight:700;color:var(--v);margin-bottom:8px">✔ Cruce guardado</div>
+    <div style="display:flex;gap:16px;font-size:.84rem">
+      <span><span style="background:#0d6efd;color:#fff;padding:1px 7px;border-radius:6px;font-weight:700">REPO</span> <strong>${repo}</strong> productos</span>
+      <span><span style="background:#d63384;color:#fff;padding:1px 7px;border-radius:6px;font-weight:700">NUEVO</span> <strong>${nuevo}</strong> productos</span>
+    </div>`;
+
+  document.getElementById('btn-confirmar-cruce').style.display = 'none';
+  showToast(`✔ Cruce guardado — ${repo} REPO · ${nuevo} NUEVO`);
+  ocDetalleCache = {};
+  if(ocActiva && ocActiva.oc.id == ocId) verOC(parseInt(ocId));
+  _crucePendiente = null;
+}
+
+// ══════════════════════════════════════════════════════════════
+// IMPORTADOR XLS
+// ══════════════════════════════════════════════════════════════
+function abrirImportarXLS() {
+  document.getElementById('xls-archivo').value = '';
+  document.getElementById('xls-numero').value = '';
+  document.getElementById('xls-preview').style.display = 'none';
+  document.getElementById('xls-resultado').style.display = 'none';
+  document.getElementById('btn-importar-xls').disabled = false;
+  abrirMo('mo-importar-xls');
+}
+
+function onXlsSeleccionado() {
+  const archivo = document.getElementById('xls-archivo').files[0];
+  const prev = document.getElementById('xls-preview');
+  if (!archivo) { prev.style.display = 'none'; return; }
+  prev.style.display = 'block';
+  prev.innerHTML = `📄 <strong>${archivo.name}</strong> — ${(archivo.size/1024).toFixed(1)} KB`;
+}
+
+async function ejecutarImportacion() {
+  const archivo = document.getElementById('xls-archivo').files[0];
+  if (!archivo) { showToast('Seleccioná un archivo primero','err'); return; }
+
+  const btn = document.getElementById('btn-importar-xls');
+  btn.disabled = true; btn.textContent = '⏳ Importando...';
+
+  const fd = new FormData();
+  fd.append('archivo', archivo);
+  fd.append('numero_oc', document.getElementById('xls-numero').value.trim());
+
+  try {
+    const r = await fetch('/api/oc/importar_xls', { method: 'POST', body: fd });
+    const data = await r.json();
+    const resEl = document.getElementById('xls-resultado');
+    resEl.style.display = 'block';
+
+    if (data.ok) {
+      resEl.style.background = '#d4edda'; resEl.style.border = '1px solid #c3e6cb'; resEl.style.color = '#155724';
+      resEl.innerHTML = `
+        <strong>✅ OC importada correctamente</strong><br>
+        N° OC: <strong>${data.numero_oc}</strong> · Proveedor: <strong>${data.proveedor || '—'}</strong><br>
+        Productos: <strong>${data.total_productos}</strong> (${data.productos_nuevos} nuevos, ${data.productos_existentes} ya existían)<br>
+        Unidades totales: <strong>${data.total_unidades}</strong> · Total: <strong>${data.total_valor?.toFixed(2)} ${data.moneda}</strong>
+        ${data.no_encontrados?.length ? `<br>⚠️ No vinculados: ${data.no_encontrados.join(', ')}` : ''}
+      `;
+      btn.textContent = '✔ Importado';
+      cargarOCs(); cargarOCsSelect();
+      setTimeout(() => { cerrarMo('mo-importar-xls'); showToast(`OC ${data.numero_oc} importada — ${data.total_productos} productos`); }, 2000);
+    } else {
+      resEl.style.background = '#f8d7da'; resEl.style.border = '1px solid #f5c6cb'; resEl.style.color = '#721c24';
+      resEl.innerHTML = `<strong>❌ Error:</strong> ${data.error}`;
+      btn.disabled = false; btn.textContent = '📂 Importar OC';
+    }
+  } catch (e) {
+    showToast('Error de conexión','err');
+    btn.disabled = false; btn.textContent = '📂 Importar OC';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════
+async function init() {
+  await cargarSesionActual();
+  cargarProveedoresSelectAll();
+  cargarOCsSelect();
+  cargarDashboard();
+  // Pre-cargar stock data
+  const rs = await fetch('/api/stock');
+  stockData = await rs.json();
+  renderResumen();
+  actualizarSels();
+  // Verificar si hay sesión pausada/abierta
+  try {
+    const ra = await fetch('/api/sesiones/activa');
+    const sesAbierta = await ra.json();
+    if (sesAbierta && sesAbierta.id) {
+      // Mostrar banner de sesión pausada en el panel de inicio
+      const wrap = document.getElementById('sesion-pausada-wrap');
+      const info = document.getElementById('sesion-pausada-info');
+      if (wrap && info) {
+        wrap.style.display = 'block';
+        wrap.dataset.sesId = sesAbierta.id;
+        wrap.dataset.ocId = sesAbierta.oc_id || '';
+        info.textContent = `Sesión #${sesAbierta.id} · ${sesAbierta.usuario}${sesAbierta.oc_numero ? ' · OC ' + sesAbierta.oc_numero : ''}`;
+      }
+    }
+  } catch(e) {}
+}
+init();
+</script>
+</body>
+</html>
