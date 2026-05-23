@@ -20,6 +20,11 @@ venv/
 # Backups
 backups/
 
+# PyInstaller
+build/
+dist/
+*.spec
+
 # Archivos de OC y catalogos (datos del negocio)
 ordenes de compra/
 

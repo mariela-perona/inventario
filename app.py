@@ -9,8 +9,8 @@ from datetime import datetime
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'naka-inventario-2026-secret'
 CORS(app)
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
-DB_PATH = os.path.join(os.path.dirname(__file__), 'inventario.db')
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inventario.db')
 
 ROLES = {
     'admin':      ['dashboard','recepcion','ocs','stock','egreso','historial','sesiones','proveedores','usuarios'],
@@ -1367,23 +1367,17 @@ def on_connect():
 
 if __name__ == '__main__':
     init_db()
+    import socket as _sock
+    try:
+        ip = _sock.gethostbyname(_sock.gethostname())
+    except:
+        ip = '127.0.0.1'
     print('\n' + '='*52)
     print('  Sistema de Inventario — Naka Outdoors')
     print('='*52)
-    import socket as _sock, os
-    ip = _sock.gethostbyname(_sock.gethostname())
-    ssl_ctx = None
-    if os.path.exists('cert.pem') and os.path.exists('key.pem'):
-        ssl_ctx = ('cert.pem', 'key.pem')
-        print(f'  Esta PC:    https://localhost:5000')
-        print(f'  Red local:  https://{ip}:5000')
-    else:
-        print(f'  Esta PC:    http://localhost:5000')
-        print(f'  Red local:  http://{ip}:5000')
+    print(f'  Esta PC:    http://localhost:5000')
+    print(f'  Red local:  http://{ip}:5000')
     print(f'  Login:      admin / naka2026')
     print('='*52 + '\n')
-    if ssl_ctx:
-        socketio.run(app, host='0.0.0.0', port=5000, debug=False,
-                     certfile='cert.pem', keyfile='key.pem')
-    else:
-        socketio.run(app, host='0.0.0.0', port=5000, debug=False)
+    socketio.run(app, host='0.0.0.0', port=5000, debug=False,
+                 allow_unsafe_werkzeug=True)
